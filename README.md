@@ -55,7 +55,8 @@ not counting comments.
   crash text in [before-interrupts](docs/recordings/before-interrupts/)).
 - **It has run on one board, once.** One session of a few minutes, all of it recorded. Everything else here is simulation.
 - **AI wrote most of it.** Most of this code, its tests and its documentation were written by AI agents (Anthropic's Claude and
-  OpenAI's Codex), under Eli's direction.
+  OpenAI's Codex), under Eli's direction. [docs/how-it-was-made.md](docs/how-it-was-made.md) says how: who did what, how each
+  change was checked, and what the checking caught and missed.
 
 ## How it is tested
 

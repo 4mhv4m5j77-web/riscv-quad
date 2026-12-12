@@ -1,0 +1,4 @@
+`verilator_config
+// The test loads the initial ELF into boot RAM and simulated DDR before releasing reset.
+public_flat_rw -module "bram_line" -var "mem"
+public_flat_rw -module "ddr3_mem" -var "mem"

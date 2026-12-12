@@ -1,0 +1,3 @@
+loader v1
+riscv-mcore uart-loader v1
+riscv-mcore uart-loader v1

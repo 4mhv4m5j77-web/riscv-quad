@@ -1,0 +1,76 @@
+`verilator_config
+// Lint warnings that are known and harmless. Each one is switched off for one file and, where
+// possible, one signal. Anything else that `verilator -Wall` reports should be fixed.
+
+// Device registers are whole words, so the low address bits do nothing. The UART sends one byte at
+// a time, so the top 24 data bits do nothing either.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'wdata'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_ctrl.v" -match "*'req_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/mtimer.v" -match "*'req_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/msip.v" -match "*'req_*"
+
+// Outputs left open on purpose: those of the I-cache that only matter for atomics and for
+// simulation, and the splitter's write flag, which the cache does not need.
+lint_off -rule PINCONNECTEMPTY -file "*rtl/soc/soc_single.v"
+
+// The arbiter has already used the top address bits to choose a memory.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*boot_req_addr*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*dw_req_addr*"
+
+// This sum is there for its carry and its bit 1. The full address comes from the ALU.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/core/core.v" -match "*lo_sum13*"
+
+// Only used when the UART is built in (P_UART_REAL = 1).
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*'uart_rx'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*'ua_req_val'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*'ua_resp_rdy'*"
+
+// The top four address bits only say that this is DDR3.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/mem/ddr3_bridge.v" -match "*cmd_addr*"
+
+// SYNCASYNCNET: resets that reach some flops as an asynchronous reset and others as ordinary logic.
+// In the core clock domain each is released in step with the clock. ui_rdy comes from the DDR3
+// clock domain, and there the ordinary use is the input of a two-flop synchronizer.
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_ctrl.v" -match "*rst_n*"
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_single.v" -match "*ui_rdy*"
+lint_off -rule SYNCASYNCNET -file "*rtl/mem/ddr3_bridge.v" -match "*fifo_rst_c_n*"
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_single.v" -match "*fifo_rst_c_n*"
+
+// soc_mcore.v: open outputs and unused address bits, for the same reasons as in soc_single.v.
+lint_off -rule PINCONNECTEMPTY -file "*rtl/soc/soc_mcore.v"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*boot_req_addr*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*dw_req_addr*"
+
+// Only used by a simulation check, when BANK_ID_ASSERT is defined.
+lint_off -rule UNUSEDPARAM -file "*rtl/cache/cache.v" -match "*P_BANK_ID*"
+
+// The 16-byte receive FIFO, which nothing reads when the 2 KiB one is built in (RX_2K = 1).
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'rxf'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*rxf_empty*"
+
+// Only used when the UART is built in (P_UART_REAL = 1).
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'uart_rx'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'ua_req_val'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'ua_resp_rdy'*"
+
+// Only used by the DDR3 memory (P_DDR_REAL = 1). Reported when its files are left out of the build.
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_STUB_*"
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_CAL_*"
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_UI_CLK_EXT*"
+
+// The same resets as in soc_single.v.
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_mcore.v" -match "*ui_rdy*"
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_mcore.v" -match "*fifo_rst_c_n*"
+
+// The board top. Its clock settings are used only in the part for Vivado, which lint does not see.
+// The open outputs are for simulation. The reset is set asynchronously and released in step with
+// the clock; it has two names, and which one is reported depends on the version of Verilator.
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_top_mcore.v" -match "*MMCM_*"
+lint_off -rule PINCONNECTEMPTY -file "*rtl/soc/soc_top_mcore.v"
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_top_mcore.v" -match "*'soc_top_mcore.rst'*"
+lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_top_mcore.v" -match "*'soc_top_mcore.rst_sync1_r'*"
+
+// The same resets again, under a name that version 5.020 of Verilator makes up for an expression in
+// core.v that they reach.
+lint_off -rule SYNCASYNCNET -file "*rtl/core/core.v" -match "*__VdfgTmp_*"

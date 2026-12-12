@@ -1,0 +1,18 @@
+pred=7
+pred=2
+pred=1
+pred=0
+pred=4
+pred=1
+pred=4
+pred=9
+pred=9
+pred=0
+pred=6
+pred=9
+pred=0
+pred=1
+pred=5
+pred=9
+msum=11af8a26
+MNIST-ST DONE

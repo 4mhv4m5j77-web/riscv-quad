@@ -1,0 +1,20 @@
+############################################################################
+# nuttx/port/chip/Make.defs
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+############################################################################
+
+include common/Make.defs
+
+HEAD_ASRC = mcore_head.S
+
+CHIP_CSRCS = mcore_start.c mcore_irq.c mcore_timerisr.c mcore_serial.c
+
+# Two of NuttX's files do not work on this chip's four cores: see the head of
+# each of ours
+
+ifeq ($(CONFIG_SMP),y)
+CMN_CSRCS := $(filter-out riscv_cpustart.c riscv_smpcall.c,$(CMN_CSRCS))
+CHIP_CSRCS += mcore_cpustart.c mcore_smpcall.c
+endif

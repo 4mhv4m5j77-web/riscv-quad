@@ -1,0 +1,22 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+if ARCH_CHIP_RISCV_CUSTOM
+
+config ARCH_CHIP_MCORE
+	bool
+	default y
+	select ARCH_RV32
+	select ARCH_RV_ISA_M
+	select ARCH_RV_ISA_A
+	select ARCH_HAVE_MULTICPU
+	select ONESHOT
+	select ALARM_ARCH
+	select UART0_SERIALDRIVER
+	---help---
+		Four RV32IMA cores sharing 256 MiB of DDR3, built in an FPGA.  NuttX
+		runs on all of them with SMP, and on the first without.
+
+endif # ARCH_CHIP_RISCV_CUSTOM

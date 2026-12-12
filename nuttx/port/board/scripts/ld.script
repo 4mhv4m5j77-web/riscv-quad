@@ -1,0 +1,82 @@
+/****************************************************************************
+ * nuttx/port/board/scripts/ld.script
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The UART loader copies the image to the start of DDR3 and enters it at its
+ * first instruction, __start, which is in the first object linked.
+ *
+ ****************************************************************************/
+
+MEMORY
+{
+  ddr3 (rwx) : ORIGIN = 0x40000000, LENGTH = 256M
+}
+
+OUTPUT_ARCH(riscv)
+ENTRY(__start)
+
+SECTIONS
+{
+  .text :
+    {
+      _stext = ABSOLUTE(.);
+      *(.text .text.*)
+      *(.gnu.linkonce.t.*)
+      _etext = ABSOLUTE(.);
+    } > ddr3
+
+  .init_section :
+    {
+      . = ALIGN(4);
+      _sinit = ABSOLUTE(.);
+      KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*) SORT_BY_INIT_PRIORITY(.ctors.*)))
+      KEEP(*(.init_array .ctors))
+      _einit = ABSOLUTE(.);
+    } > ddr3
+
+  .rodata :
+    {
+      _srodata = ABSOLUTE(.);
+      *(.rodata .rodata.* .srodata .srodata.*)
+      *(.gnu.linkonce.r.*)
+      _erodata = ABSOLUTE(.);
+    } > ddr3
+
+  .tdata :
+    {
+      _stdata = ABSOLUTE(.);
+      *(.tdata .tdata.* .gnu.linkonce.td.*)
+      _etdata = ABSOLUTE(.);
+    } > ddr3
+
+  .tbss :
+    {
+      _stbss = ABSOLUTE(.);
+      *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon)
+      _etbss = ABSOLUTE(.);
+    } > ddr3
+
+  _eronly = ABSOLUTE(.);
+
+  .data :
+    {
+      . = ALIGN(4);
+      _sdata = ABSOLUTE(.);
+      *(.data .data.* .sdata .sdata.*)
+      *(.gnu.linkonce.d.*)
+      . = ALIGN(4);
+      _edata = ABSOLUTE(.);
+    } > ddr3
+
+  .bss (NOLOAD) :
+    {
+      . = ALIGN(4);
+      _sbss = ABSOLUTE(.);
+      *(.bss .bss.* .sbss .sbss.*)
+      *(.gnu.linkonce.b.*)
+      *(COMMON)
+      . = ALIGN(32);
+      _ebss = ABSOLUTE(.);
+    } > ddr3
+}

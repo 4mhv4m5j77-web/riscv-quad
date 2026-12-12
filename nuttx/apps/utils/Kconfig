@@ -1,0 +1,16 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config MCORE_UTILS
+	bool "cat, cp, mv and sleep"
+	default n
+	select NSH_DISABLE_CAT
+	select NSH_DISABLE_CP
+	select NSH_DISABLE_MV
+	select NSH_DISABLE_SLEEP
+	---help---
+		Programs in place of four of the shell's own commands.  The shell runs
+		its own inside itself, where Ctrl-C does not reach them.  Besides, in
+		NuttX 12.8.0 "cp file ." empties the file and "mv file ." deletes it.

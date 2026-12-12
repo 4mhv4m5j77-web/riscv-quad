@@ -1,0 +1,10 @@
+############################################################################
+# nuttx/apps/utils/Make.defs
+#
+# SPDX-License-Identifier: MIT
+#
+############################################################################
+
+ifneq ($(CONFIG_MCORE_UTILS),)
+CONFIGURED_APPS += $(APPDIR)/external/utils
+endif

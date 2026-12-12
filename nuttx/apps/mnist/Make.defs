@@ -1,0 +1,10 @@
+############################################################################
+# nuttx/apps/mnist/Make.defs
+#
+# SPDX-License-Identifier: MIT
+#
+############################################################################
+
+ifneq ($(CONFIG_MCORE_MNIST),)
+CONFIGURED_APPS += $(APPDIR)/external/mnist
+endif

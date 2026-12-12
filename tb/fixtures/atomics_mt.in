@@ -1,0 +1,7 @@
+lock count=00000040 viol=00000000
+lrsc count=00000040
+dir store-hit=00000004 amo-hit=00000004 sc-hit=00000004 store-miss=00000004 amo-miss=00000004 \
+sc-miss=00000004 write-ctl=00000004 wviol=00000000 retry=00000000
+own store=00000004 amo=00000004 ctl=00000004
+amo xor=00000ffe or=f000ffff and=0000f001 min=8000f713 max=7000fb25 minu=3000fe81 maxu=c000fd49
+ATOMICS-MT DONE

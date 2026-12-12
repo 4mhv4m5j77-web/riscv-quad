@@ -1,0 +1,20 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config MCORE_MNIST
+	bool "MNIST digit classifier"
+	default n
+	depends on ARCH_CHIP_MCORE
+	---help---
+		Classify 16 handwritten digits, check the results against a
+		reference and print the number of clock cycles it took.
+
+if MCORE_MNIST
+
+config MCORE_MNIST_STACKSIZE
+	int "MNIST stack size"
+	default 8192
+
+endif # MCORE_MNIST

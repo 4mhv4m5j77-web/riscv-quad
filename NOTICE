@@ -1,0 +1,37 @@
+This project is under the MIT licence (see LICENSE), except for the parts below.
+
+RISC-V architecture tests
+    third_party/riscv-arch-test, and tb/arch/model_test.h and link.ld, are from riscv-arch-test 3.10.0 by RISC-V
+    International, under the BSD 3-clause licence. https://github.com/riscv-non-isa/riscv-arch-test
+    One file of them, riscv-test-suite/env/encoding.h, is copyright the Regents of the University of California, under the
+    terms at its top.
+
+Sail
+    tb/arch/sail.json is made from the default settings of the Sail model of RISC-V, which is under the BSD 2-clause licence,
+    and tb/arch/signatures.txt is that model's output. https://github.com/riscv/sail-riscv
+
+NuttX
+    nuttx/port follows Apache NuttX (Copyright 2020 The Apache Software Foundation) and is, like it, under the Apache License
+    2.0: nuttx/port/LICENSE. NuttX itself is not included. https://nuttx.apache.org
+
+MNIST
+    fw/generated/mnist_data.h contains 16 pictures from the MNIST database of handwritten digits by Yann LeCun, Corinna
+    Cortes and Christopher J.C. Burges, and weights that were trained on it. Its authors state no licence that we could
+    find; copies of it elsewhere carry different ones. If you need to be sure, train with other pictures.
+    http://yann.lecun.com/exdb/mnist/
+
+Digilent
+    The pin numbers in constraints/arty_a7_100t.xdc, and the memory controller settings in scripts/mig_arty.prj, are from
+    Digilent's files for the Arty A7. We could not establish their licence. https://github.com/Digilent
+
+Xilinx (AMD)
+    The DDR3 memory controller is Xilinx's MIG. It is not included: Vivado generates it on your machine.
+
+Not copied, but followed
+
+    Cornell University's course ECE 4750, Computer Architecture: the overall design follows its laboratory assignments, such
+    as the five-stage pipeline, the cache's states, the ring network, and how they are put together. No code, text or test
+    from the course is included.
+
+    The FIFO between two clocks (rtl/mem/afifo.v) follows Clifford E. Cummings, "Simulation and Synthesis Techniques for
+    Asynchronous FIFO Design", SNUG 2002. Its one synchronizing flip-flop is our doing; the paper has two.

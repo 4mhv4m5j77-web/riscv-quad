@@ -1,0 +1,27 @@
+############################################################################
+# nuttx/port/board/scripts/Make.defs
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+############################################################################
+
+include $(TOPDIR)/.config
+include $(TOPDIR)/tools/Config.mk
+include $(TOPDIR)/arch/risc-v/src/common/Toolchain.defs
+
+# The xPack compiler has no library set for rv32ima.  Left alone it picks one
+# without hardware multiply and divide; rv32im's has them.
+
+EXTRA_LIBS := $(filter-out %/libgcc.a,$(EXTRA_LIBS))
+EXTRA_LIBS += $(shell $(CC) -march=rv32im_zicsr -mabi=ilp32 --print-libgcc-file-name)
+
+# Keep the build directory's name out of the files, so that they are the same
+# wherever they are built
+
+ARCHOPTIMIZATION += -ffile-prefix-map=$(dir $(TOPDIR))=
+
+ARCHSCRIPT += $(BOARD_DIR)$(DELIM)scripts$(DELIM)ld.script
+
+CFLAGS := $(ARCHCFLAGS) $(ARCHOPTIMIZATION) $(ARCHCPUFLAGS) $(ARCHINCLUDES) $(ARCHDEFINES) $(EXTRAFLAGS)
+CPPFLAGS := $(ARCHINCLUDES) $(ARCHDEFINES) $(EXTRAFLAGS)
+AFLAGS += $(CFLAGS) -D__ASSEMBLY__

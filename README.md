@@ -64,6 +64,20 @@ Most tests run a program on the simulated chip and on a separate model of it, wr
 do the same on both, and memory must be the same at the end. [docs/testing.md](docs/testing.md) says what is tested, and what
 isn't.
 
+## How it was made
+
+AI agents wrote it over five months, from July to December 2026, with Eli directing. Claude wrote the chip, its programs and
+the documents. Codex wrote the model of the chip and every test, and never the chip. Every change went through the same checks:
+
+- the chip runs each test program side by side with the model, and the first difference stops it;
+- Codex and a second Claude, starting fresh, review the change separately, and a serious finding stops it until both agree it is
+  fixed, or Eli decides;
+- the whole suite runs before anything is merged, and bugs put in on purpose show whether the tests notice;
+- Eli decides what to build and when the board is used, and from December signed every change to the chip.
+
+The checks caught a lot, and missed some things too. [docs/how-it-was-made.md](docs/how-it-was-made.md) gives examples with
+dates, and what an audit found before this copy was published.
+
 ## Where things are
 
 | | |

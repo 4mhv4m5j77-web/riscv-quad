@@ -67,7 +67,8 @@ isn't.
 ## How it was made
 
 AI agents wrote it over five months, from July to December 2026, with Eli directing. Claude wrote the chip, its programs and
-the documents. Codex wrote the model of the chip and every test, and never the chip. Every change went through the same checks:
+the documents. Codex wrote the model of the chip and every test, and never the chip. The models changed along the way; the last
+reviews were by Claude Opus 5.5 and Codex on gpt-6.2-astra. By the end, every change went through the same checks:
 
 - the chip runs each test program side by side with the model, and the first difference stops it;
 - Codex and a second Claude, starting fresh, review the change separately, and a serious finding stops it until both agree it is
@@ -75,8 +76,9 @@ the documents. Codex wrote the model of the chip and every test, and never the c
 - the whole suite runs before anything is merged, and bugs put in on purpose show whether the tests notice;
 - Eli decides what to build and when the board is used, and from December signed every change to the chip.
 
-The checks caught a lot, and missed some things too. [docs/how-it-was-made.md](docs/how-it-was-made.md) gives examples with
-dates, and what an audit found before this copy was published.
+These rules grew over the five months, most of them out of a mistake, and much of the time went into them. The checks caught a
+lot, and missed some things too. [docs/how-it-was-made.md](docs/how-it-was-made.md) has how the rules grew, which models did
+what, examples with dates, and what an audit found before this copy was published.
 
 ## Where things are
 

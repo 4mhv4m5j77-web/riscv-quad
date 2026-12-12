@@ -32,6 +32,44 @@ work went into checking, and the checking had to be checked too.
    process), at a level that says nothing about real silicon. That work is not in this copy.
 6. **The board.** Each run named its bitstream by checksum, changed one thing, and kept every byte the board sent.
 
+## How the process grew
+
+It did not start like this. Most of the rules came from a mistake, and getting them right took about as long as the chip.
+
+| When | What changed | Why |
+|---|---|---|
+| from the start, July | Codex writes every test; the agent that writes the chip never does | a test written by the author of the code tends to pass it |
+| from the start | every step reviewed by Codex and a fresh Claude | one model misses what another catches |
+| 19 July | the board may be used without asking each time, but every run names its bitstream by checksum, changes one thing and keeps every byte | so that a board result can be traced to exactly what ran |
+| 21 July | hard questions settled by a debate between the two models, with cross-examination | a single review had given the wrong answer; the debate overturned it |
+| 22 July | the whole suite before a step is called done | a change broke a test that only the whole suite ran |
+| 2 September | the Codex model named on every call, and checked in its output | for weeks the records had named the wrong model: the tool had used whatever its default was |
+| October | the whole suite every night on the build machine; the hosted runs on GitHub only twice a month | the hosted runs kept hitting their spending limit |
+| 13 October | an outside review by three models, then a plan of 13 fixes that Eli decided | see below |
+| 23 to 30 November | at most three review rounds, with a written ledger of every finding and its evidence; at the cap, Eli decides | before, a change went in anyway after five rounds |
+| 3 and 4 December | Eli signs every change to the chip, and no agent can sign in Eli's place; a test change that loosens a check needs Eli's decision; the reviewers' original reports are kept with each change | both agents ran as the same user on one machine, so nothing but these rules stopped an agent from changing a test or a record |
+| 3 December | two boards, each named by its serial number, and used only through a tool that books it | two projects shared the machine and its boards |
+
+Most of this is what a chip team does anyway: verification kept apart from design, two reviewers, the whole regression before a
+merge, a nightly run, sign-off by an owner, control over changes to the tests, and lab equipment booked by serial number. Here
+the engineers were models, so each rule had to be written down, and each was tried out on the next change.
+
+## The models
+
+Models changed during the project, and the records say which did what.
+
+- **Codex:** gpt-5.5 and gpt-5.6-sol in July. A count of all its session logs on 2 September showed gpt-5.6-sol from 21 July on;
+  the records had said gpt-5.5, because nobody had fixed the model and the tool used its default. From September gpt-6-astra.
+  In October, astra for the chip and for hard reasoning, gpt-6.1-sol for the tests and the rest. From 20 November, gpt-6.2-astra
+  for every call about the hardware, tests included.
+- **Claude, writing:** the model of each session is not always recorded. The records name Opus 4.8 and Fable 5.1 in September.
+  This copy was made with Opus 5.5.
+- **Claude, reviewing:** a fresh Fable 5.1 by default. From 23 September, Opus 5.5 when Eli chose it, the first time because
+  Fable's usage limit had been reached. From 25 November, Fable 5.2: Eli asked for "the newest."
+- **The outside review, 13 October:** Claude Fable 5.1, Claude Opus 5.5 and gpt-6-astra, each reading the whole project on its own.
+- **The audit and this copy, December:** Claude Opus 5.5 and gpt-6.2-astra. Eli held back publishing until the newest models
+  had read it.
+
 ## When
 
 | | |

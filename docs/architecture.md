@@ -95,7 +95,7 @@ An interrupt comes between two instructions. The decode stage holds the next ins
 or store that has begun always ends, and happens once. `mepc` is the address of the instruction that waited. `mret` also cancels
 the core's reservation, in case the interrupt came between an `lr` and its `sc`. `wfi` does nothing.
 
-The one-core version that `make speed` runs never gets an interrupt.
+The one-core version that `make speed` runs never gets an interrupt; its UART has no interrupt registers, and both read 0.
 
 ## Reset
 

@@ -7,14 +7,11 @@
 lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'addr'*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'wdata'*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_ctrl.v" -match "*'req_addr'*"
-lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/mtimer.v" -match "*'req_addr'*"
-lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/msip.v" -match "*'req_*"
 
 // Outputs left open on purpose: those of the I-cache that only matter for atomics and for
-// simulation, and the splitter's write flag, which the cache does not need.
+// simulation, and the splitter's write flag, which the cache does not need. The arbiter has
+// already used the top address bits to choose a memory.
 lint_off -rule PINCONNECTEMPTY -file "*rtl/soc/soc_single.v"
-
-// The arbiter has already used the top address bits to choose a memory.
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*boot_req_addr*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_single.v" -match "*dw_req_addr*"
 
@@ -49,16 +46,16 @@ lint_off -rule UNUSEDPARAM -file "*rtl/cache/cache.v" -match "*P_BANK_ID*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*'rxf'*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/periph/uart.v" -match "*rxf_empty*"
 
-// Only used when the UART is built in (P_UART_REAL = 1).
+// Only used when the UART is built in (P_UART_REAL = 1), or by the DDR3 memory (P_DDR_REAL = 1);
+// reported when those parts are left out of the build.
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'uart_rx'*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'ua_req_val'*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/soc/soc_mcore.v" -match "*'ua_resp_rdy'*"
-
-// Only used by the DDR3 memory (P_DDR_REAL = 1). Reported when its files are left out of the build.
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_UART_CLK_DIV*"
+lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_UART_RX2K*"
 lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_STUB_*"
 lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_CAL_*"
 lint_off -rule UNUSEDPARAM -file "*rtl/soc/soc_mcore.v" -match "*P_UI_CLK_EXT*"
-
 // The same resets as in soc_single.v.
 lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_mcore.v" -match "*ui_rdy*"
 lint_off -rule SYNCASYNCNET -file "*rtl/soc/soc_mcore.v" -match "*fifo_rst_c_n*"

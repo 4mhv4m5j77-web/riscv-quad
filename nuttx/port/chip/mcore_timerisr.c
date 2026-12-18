@@ -38,6 +38,15 @@ void up_timer_initialize(void)
 {
   struct oneshot_lowerhalf_s *lower;
 
+  /* If the timer does not count, NuttX would hang at its first prompt:
+   * stop here instead.
+   */
+
+  if (getreg32(MCORE_MTIME) == getreg32(MCORE_MTIME))
+    {
+      PANIC();
+    }
+
   lower = riscv_mtimer_initialize(MCORE_MTIME, MCORE_MTIMECMP(0),
                                   RISCV_IRQ_MTIMER, BOARD_CORE_CLOCK);
   DEBUGASSERT(lower != NULL);

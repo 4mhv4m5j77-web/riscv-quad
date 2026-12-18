@@ -119,9 +119,11 @@ build/%.img: build/%.board.elf scripts/mkimage.py
 	$(CROSS)objcopy -O binary $< build/$*.bin
 	$(PYTHON) scripts/mkimage.py build/$*.bin $@
 
-# The boot loader, which lives in the chip's boot RAM.
+# The boot loader, which lives in the chip's boot RAM. It times itself by the 65 MHz core clock and
+# empties all four D-cache banks.
 build/loader.elf: fw/loader.c fw/crt0.S fw/evict.c fw/uart.c $(FW_H) fw/link.ld build/cross
-	$(LINK) -T fw/link.ld fw/crt0.S fw/loader.c fw/evict.c fw/uart.c -lgcc
+	$(LINK) -DCLK_HZ=65000000ull -DEVICT_BANKED=1 -T fw/link.ld fw/crt0.S fw/loader.c fw/evict.c \
+	    fw/uart.c -lgcc
 	$(PYTHON) scripts/check_no_compressed.py $@
 
 build/loader.hex: build/loader.elf scripts/boot_hex.py

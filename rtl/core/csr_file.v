@@ -49,7 +49,7 @@ module csr_file #(
     output wire [31:0] mtvec_base,   // trap redirect target
     output wire [31:0] mepc_out,     // mret redirect target
     output wire        mie_out,      // mstatus.MIE: interrupts are on
-    output wire        irq_pending,  // an interrupt is wanted that mie allows
+    output wire        irq_elig,     // an interrupt request is on whose mie bit is set
     output wire [31:0] irq_cause     // its mcause: external first, then software, then timer
 );
     // CSR addresses
@@ -66,7 +66,9 @@ module csr_file #(
     localparam [31:0] MISA_VAL = 32'h4000_1101;
 
     reg        mie_r, mpie_r;
-    reg        msie_r, mtie_r, meie_r;
+    reg        mtie_r, msie_r, meie_r;   // mie bits 7, 3, 11
+    wire       mtie_q = mtie_r, msie_q = msie_r, meie_q = meie_r;
+    wire       mtip_q = timer_irq, msip_q = soft_irq, meip_q = ext_irq;
     reg [31:2] mtvec_r;
     reg [31:2] mepc_r;
     reg [31:0] mcause_r, mscratch_r;
@@ -76,11 +78,11 @@ module csr_file #(
     assign mepc_out   = {mepc_r, 2'b00};
     assign mie_out    = mie_r;
 
-    wire take_ext  = ext_irq && meie_r;
-    wire take_soft = soft_irq && msie_r;
-    assign irq_pending = take_ext || take_soft || (timer_irq && mtie_r);
-    assign irq_cause   = take_ext  ? 32'h8000_000B
-                       : take_soft ? 32'h8000_0003 : 32'h8000_0007;
+    wire   mei_elig   = meip_q && meie_q;
+    wire   msi_elig   = msip_q && msie_q;
+    assign irq_elig   = mei_elig || msi_elig || (mtip_q && mtie_q);
+    assign irq_cause  = mei_elig ? 32'h8000_000B
+                      : msi_elig ? 32'h8000_0003 : 32'h8000_0007;
 
     wire [31:0] mstatus_val = {19'd0, 2'b11, 3'd0, mpie_r, 3'd0, mie_r, 3'd0};
 
@@ -90,13 +92,13 @@ module csr_file #(
         case (addr)
             A_MSTATUS:   rdata = mstatus_val;
             A_MISA:      rdata = MISA_VAL;
-            A_MIE:       rdata = {20'd0, meie_r, 3'd0, mtie_r, 3'd0, msie_r, 3'd0};
+            A_MIE:       rdata = {20'd0, meie_q, 3'd0, mtie_q, 3'd0, msie_q, 3'd0};
             A_MTVEC:     rdata = {mtvec_r, 2'b00};
             A_MSCRATCH:  rdata = mscratch_r;
             A_MEPC:      rdata = {mepc_r, 2'b00};
             A_MCAUSE:    rdata = mcause_r;
             A_MTVAL:     rdata = 32'd0;
-            A_MIP:       rdata = {20'd0, ext_irq, 3'd0, timer_irq, 3'd0, soft_irq, 3'd0};
+            A_MIP:       rdata = {20'd0, meip_q, 3'd0, mtip_q, 3'd0, msip_q, 3'd0};
             A_MCYCLE:    rdata = mcycle_r[31:0];
             A_MCYCLEH:   rdata = mcycle_r[63:32];
             A_MINSTRET:  rdata = minstret_r[31:0];
@@ -116,10 +118,22 @@ module csr_file #(
     // core.v asserts wen only for an access that does not trap; the other terms repeat that rule
     wire do_write = wen && exists && !ro && !trap_en;
 
+    // the three mie bits; reset clears them
+    always @(posedge clk) begin
+        if (rst) begin
+            mtie_r <= 1'b0;
+            msie_r <= 1'b0;
+            meie_r <= 1'b0;
+        end else if (do_write && (addr == A_MIE)) begin
+            mtie_r <= wval[7];
+            msie_r <= wval[3];
+            meie_r <= wval[11];
+        end
+    end
+
     always @(posedge clk) begin
         if (rst) begin
             mie_r <= 1'b0; mpie_r <= 1'b0;
-            msie_r <= 1'b0; mtie_r <= 1'b0; meie_r <= 1'b0;
             mtvec_r <= 30'd0; mepc_r <= 30'd0;
             mcause_r <= 32'd0; mscratch_r <= 32'd0;
             mcycle_r <= 64'd0; minstret_r <= 64'd0;
@@ -141,7 +155,6 @@ module csr_file #(
             if (do_write) begin
                 case (addr)
                     A_MSTATUS:  begin mie_r <= wval[3]; mpie_r <= wval[7]; end
-                    A_MIE: begin msie_r <= wval[3]; mtie_r <= wval[7]; meie_r <= wval[11]; end
                     A_MTVEC:    mtvec_r <= wval[31:2];   // bits [1:0] stay 00
                     A_MSCRATCH: mscratch_r <= wval;
                     A_MEPC:     mepc_r <= wval[31:2];    // bits [1:0] stay 00

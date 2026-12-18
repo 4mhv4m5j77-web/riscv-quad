@@ -13,6 +13,7 @@ using Chip = Vsoc_mcore;
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -128,6 +129,37 @@ public:
         if (word(4) + 20ull != image.size()) throw std::runtime_error("incorrect image size");
     }
 #ifndef SINGLE
+    void post(const std::string &args) {
+        unsigned addr;
+        uint64_t before, after;
+        if (!(std::istringstream(args) >> addr >> before >> after))
+            throw std::runtime_error("expected load time address and header times");
+        // Boot RAM is cached. Observe both stores, even though the high word should be zero.
+        uint32_t lo = 0, hi = 0;
+        bool low = false, high = false;
+        uint64_t start = cycle, last = cycle, gap = 0;
+        while (!low || !high) {
+            tick();
+            gap = std::max(gap, cycle - last);
+            if (chip.psvc_val && !chip.psvc_we && !chip.psvc_hart && chip.psvc_addr == 4)
+                last = cycle;
+            for (unsigned b = 0; b < 4; ++b) {
+                if (!(chip.svc_val & (1 << b)) || ((chip.svc_hart >> (2*b)) & 3) ||
+                    ((chip.svc_op >> (6*b)) & 63) != 1) continue;
+                if (chip.svc_addr[b] == addr) { lo = chip.svc_data[b]; low = true; }
+                if (chip.svc_addr[b] == addr + 4) { hi = chip.svc_data[b]; high = true; }
+            }
+            if (cycle - start > LOADER_HZ) throw std::runtime_error("FAIL missing load time");
+        }
+        uint64_t elapsed = (uint64_t(hi) << 32) | lo;
+        std::cerr << "POST observed for " << cycle - start << " cycles, longest UART status gap "
+                  << gap << ", load time " << elapsed << " cycles\n";
+        if (cycle - start <= LOADER_HZ / 100 || gap > LOADER_HZ / 100)
+            throw std::runtime_error("FAIL expected UART reads every 10 ms during a long POST");
+        // The last overflow poll precedes verification. Header acceptance precedes its ACK.
+        if (elapsed < last - after || elapsed > cycle - before)
+            throw std::runtime_error("FAIL load time outside header and POST bounds");
+    }
     void retained_image() {
         std::ifstream in("build/retained.bin", std::ios::binary);
         if (!in) throw std::runtime_error("missing boot test program");
@@ -208,6 +240,7 @@ int main() {
         else if (cmd.compare(0, 7, "worker ") == 0)
             board.watch_worker(cmd.substr(7));
         else if (cmd == "retained") board.retained_image();
+        else if (cmd.compare(0, 5, "post ") == 0) board.post(cmd.substr(5));
         else if (cmd.compare(0, 6, "marks ") == 0) board.marks(std::stoul(cmd.substr(6), nullptr, 16));
         else if (cmd.compare(0, 6, "until ") == 0) board.until(cmd.substr(6));
         else if (cmd == "check-memory") board.check_memory();

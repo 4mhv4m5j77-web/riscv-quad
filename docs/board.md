@@ -12,8 +12,9 @@ With Vivado on your path:
 This makes `build/soc_top_mcore.bit`. The first time, it also has Vivado generate Xilinx's DDR3 memory controller, which
 may not be redistributed and so is not in this repository. The build stops if the chip misses its timing at 65 MHz.
 
-With Vivado 2025.2 it takes about 13 minutes on 4 cores, and 3.5 GB of memory. The slowest path has 0.02 ns to spare, of 15.4, so a
-small change to the chip can make it miss. The chip fills 70% of the FPGA: 44,578 of its 63,400 lookup tables.
+With Vivado 2025.2 it took us about 12 minutes. Vivado reported a peak of 4.1 GB of memory, but the processes it starts used
+up to 10 GB between them, so allow that much. The slowest path has 0.38 ns to spare, of 15.4, and the hold time is met by
+0.013 ns, so a small change to the chip can make it miss. The chip fills 70% of the FPGA: 44,668 of its 63,400 lookup tables.
 
 ## Program
 

@@ -65,8 +65,8 @@ module soc_single #(
     wire        dmem_resp_sc_fail;
 
     core #(.HART_ID(HART_ID)) u_core (
-        .clk(clk), .rst(rst),
         .timer_irq(1'b0), .soft_irq(1'b0), .ext_irq(1'b0),
+        .clk(clk), .rst(rst),
         .imem_req_val(imem_req_val), .imem_req_rdy(imem_req_rdy),
         .imem_req_addr(imem_req_addr),
         .imem_resp_val(imem_resp_val), .imem_resp_rdy(imem_resp_rdy),
@@ -225,8 +225,7 @@ module soc_single #(
             .clk(clk), .rst_n(!rst),
             .sel(u_sel), .ready(u_ready), .wstrb(u_wstrb), .addr(u_addr),
             .wdata(u_wdata), .rdata(u_rdata),
-            .irq(),
-            .tx(uart_tx), .rx(uart_rx)
+            .tx(uart_tx), .rx(uart_rx), .irq()
         );
     end else begin : g_nouart
         assign ua_req_rdy    = 1'b1;   // never used: uart_sel is 0
@@ -242,7 +241,7 @@ module soc_single #(
                ? {led_gpio[3:2], calib_ok, led_gpio[0]}
                : led_gpio;
 
-    soc_ctrl #(.NUM_CORES(32'd1),
+    soc_ctrl #(.VERSION(32'h0000_0004), .NUM_CORES(32'd1),
                .P_CALIB_EN(P_DDR_REAL)) u_ctrl (
         .clk(clk), .rst_n(!rst),
         .calib_status(calib_ok && (P_DDR_REAL != 0)),

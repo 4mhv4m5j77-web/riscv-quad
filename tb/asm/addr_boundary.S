@@ -123,6 +123,14 @@ ddr_entry:
   FAULT_PAIR 0xeffffffc, 0                   // one word before
   FAULT_PAIR 0xf0001000, 0                   // one word after
 
+  // The last two words of the one-core UART read zero even after writes.
+  li t0, 0xf0000000
+  li t1, -1
+  sw t1, 8(t0)
+  sw t1, 12(t0)
+  PERIPH_ZERO 0xf0000000, 8
+  PERIPH_ZERO 0xf0000000, 12
+
   PERIPH_ZERO 0xeffffff8,  8                 // first
   FAULT_PAIR 0xefffeff8, 8                   // effective address 0xeffff000
   FAULT_PAIR 0xf0000ff8, 8                   // one word after

@@ -84,7 +84,7 @@ class Tester {
     return (tx_write_pointer() - tx_read_pointer()) & 0x1fu;
   }
 
-  void begin_request(bool write, uint32_t data = 0, uint8_t strobe = 0) {
+  void begin_request(bool write, uint32_t data = 0, uint8_t strobe = 0, uint8_t addr = 0) {
     for (unsigned wait = 0; !top_.req_rdy && wait < kTimeoutCycles; ++wait) tick();
     if (!top_.req_rdy) {
       fail("request-ready timeout");
@@ -92,7 +92,7 @@ class Tester {
     }
     const unsigned before = accepted_;
     top_.req_we = write;
-    top_.req_addr = 0;
+    top_.req_addr = addr;
     top_.req_wdata = data;
     top_.req_wstrb = strobe;
     top_.req_val = 1;
@@ -160,6 +160,7 @@ class Tester {
   }
 
   void monitor_cycle() {
+    if (top_.irq) fail("IRQ asserted with interrupts disabled");
     const bool req_fire = top_.req_val && top_.req_rdy;
     if (req_fire) {
       if (active_) fail("accepted a second request while one was outstanding");
@@ -213,6 +214,21 @@ class Tester {
   std::vector<unsigned> response_latencies_;
   std::vector<std::string> errors_;
 };
+
+void no_irq_test(Tester *tester) {
+  tester->reset();
+  tester->preload_rx(0xA5, 0x3C);  // Both sources would be pending with IRQ enabled.
+  for (unsigned addr : {8, 12}) {
+    tester->begin_request(false, 0, 0, addr);
+    tester->expect(tester->finish_read_with_stall(0) == 0, "IE or IP nonzero before write");
+    tester->begin_request(true, 0xffffffff, 15, addr);
+    tester->finish_write();
+    tester->begin_request(false, 0, 0, addr);
+    tester->expect(tester->finish_read_with_stall(0) == 0, "IE or IP changed on write");
+  }
+  tester->expect(tester->rx_read_pointer() == 0 && tester->tx_write_pointer() == 0,
+                 "IE or IP access touched a FIFO");
+}
 
 void rx_one_pop_test(Tester *tester) {
   tester->reset();
@@ -269,6 +285,7 @@ int main(int argc, char **argv) {
   Verilated::threadContextp()->threads(1);
   Verilated::commandArgs(argc, argv);
   Tester tester;
+  no_irq_test(&tester);
   rx_one_pop_test(&tester);
   tx_full_drop_test(&tester);
   if (!tester.ok()) {

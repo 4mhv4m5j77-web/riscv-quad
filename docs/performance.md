@@ -7,13 +7,13 @@ and neither is written for speed.
 
 | | Simulated | On the board | at 65 MHz |
 |---|---|---|---|
-| this chip, four cores | 5,181,137 | 5,380,141 | 83 ms |
-| this chip, one core working, three waiting | 20,531,792 | 21,696,738 | 334 ms |
-| the one-core version (`rtl/soc/soc_single.v`) | 10,476,014 | never built | |
+| this chip, four cores | 5,187,941 | 5,352,081 | 82 ms |
+| this chip, one core working, three waiting | 20,531,812 | 21,685,657 | 334 ms |
+| the one-core version (`rtl/soc/soc_single.v`) | 10,476,033 | never built | |
 
 These are clock cycles for the computing, without the printing. To repeat the simulated ones: `make speed`. All three have the
 same memory there, a simulated one that is faster than the board's. The ones from the board are the middle one of three runs
-on 11 December 2026; the [recordings](recordings/2026-12-11/) have all six.
+on 17 December 2026, on this version of the chip and boot loader; the [recordings](recordings/2026-12-17/) have all six.
 
 **Four cores are four times as fast as one core of the same chip. But one core of this chip takes twice as long as the one-core
 version, so four cores are only twice as fast as that.** We think most of that is the way to the data cache. In the one-core

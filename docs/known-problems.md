@@ -34,5 +34,27 @@ claim is withdrawn.
 
 ## Things we have not tried
 
-- `scripts/send_image.py` has been rewritten since the last time a program was sent to a board.
+- The board commands in [board.md](board.md) and [nuttx/README.md](../nuttx/README.md) as typed: `send_image.py` on its own,
+  `stty`, then `screen`, each opening the port again. The board sessions used the same sending code (`tb/board/protocol.py`)
+  but held one connection open throughout.
 - Programming the board with anything but Vivado.
+
+## Gaps in the tests
+
+- **`make test-nuttx` needs a git clone.** It compares the NuttX image it builds with the recorded one, allowing for the build
+  date, which `nuttx/build.sh` takes from git; in a copy without git history the date is 0 and the comparison fails.
+
+Found by the outside reads of 17 and 18 December; not fixed yet.
+
+- **The forwarding matrix of the Zba and Zbb instructions** writes `mscratch` from a forwarded value but never reads it back
+  (`tb/isa_ext_programs.py`), so a wrong value forwarded only to that CSR write would pass. Its producers are four sample
+  instructions; the sweep over every instruction is a separate test.
+- **The reset-button test** presses the button during power-up, so a chip whose button is not connected would still pass it
+  (`tb/boot/board.cpp`). No deliberate bug disconnects the button.
+- **Replaying a board session** does not look at what the board sent when the port was opened, and the `?` in a pattern
+  accepts any character, also where only hexadecimal digits belong (`tb/board/session.py`, `tb/board/protocol.py`).
+- **A board session's verdict** counts all 20 resets but requires only one in each of the four moments; a session whose cuts
+  mostly landed after a program finished could pass. The recorded sessions have five in each.
+- **The loader's retry timing:** a frame cut off halfway is dropped after 100 ms without a byte, and then the loader waits
+  for 100 ms of silence before it listens again, so a retry sent in between is lost ([uart-loader.md](uart-loader.md)). No
+  test sends a retry near either boundary.

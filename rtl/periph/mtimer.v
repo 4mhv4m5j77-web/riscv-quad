@@ -30,48 +30,50 @@ module mtimer (
 );
     reg [63:0] mtime;
     reg [63:0] mtimecmp [0:3];
-
-    wire       cmp_sel  = (req_addr[7:5] == 3'd0);       // 0x00-0x1F
-    wire       time_sel = (req_addr[7:3] == 5'b10000);   // 0x80-0x87
-    wire [1:0] hart     = req_addr[4:3];
-    wire       high     = req_addr[2];
-    wire       fire     = req_val && req_rdy;
+    wire [5:0] word_addr = req_addr[7:2];
+    wire cmp_sel = (word_addr < 6'd8);
+    wire time_sel = (word_addr == 6'd32 || word_addr == 6'd33);
+    wire [1:0] hart = req_addr[4:3];
+    wire hi = req_addr[2];
     assign req_rdy = !resp_val;
-
+    wire fire = req_val && req_rdy;
     genvar h;
-    generate for (h = 0; h < 4; h = h + 1) begin : g_irq
+    generate for (h=0; h<4; h=h+1) begin : g_irq
         assign irq[h] = (mtime >= mtimecmp[h]);
     end endgenerate
-
-    integer i;
+    // The core has already checked alignment.
+    wire unused_addr = |req_addr[1:0];
+    integer i, lane;
     always @(posedge clk) begin
         if (rst) begin
             mtime <= 64'd0;
-            for (i = 0; i < 4; i = i + 1) mtimecmp[i] <= 64'hFFFF_FFFF_FFFF_FFFF;
-            resp_val   <= 1'b0;
+            for (i=0; i<4; i=i+1) mtimecmp[i] <= 64'hffff_ffff_ffff_ffff;
+            resp_val <= 1'b0;
             resp_rdata <= 32'd0;
         end else begin
-            // count, except in a cycle that writes mtime
-            if (!(fire && req_we && time_sel && (req_wstrb != 4'd0))) mtime <= mtime + 64'd1;
-
+            mtime <= mtime + 64'd1;
+            if (resp_val && resp_rdy) resp_val <= 1'b0;
             if (fire) begin
-                resp_val   <= 1'b1;
+                resp_val <= 1'b1;
                 resp_rdata <= 32'd0;
-                if (!req_we) begin
-                    if (cmp_sel)
-                        resp_rdata <= high ? mtimecmp[hart][63:32] : mtimecmp[hart][31:0];
-                    else if (time_sel)
-                        resp_rdata <= high ? mtime[63:32] : mtime[31:0];
-                end else begin
-                    for (i = 0; i < 4; i = i + 1) begin
-                        if (req_wstrb[i] && cmp_sel)
-                            mtimecmp[hart][(high ? 32 : 0) + i*8 +: 8] <= req_wdata[i*8 +: 8];
-                        if (req_wstrb[i] && time_sel)
-                            mtime[(high ? 32 : 0) + i*8 +: 8] <= req_wdata[i*8 +: 8];
+                if (req_we) begin
+                    if (time_sel && |req_wstrb) begin
+                        // Hold all of mtime, so that the bytes written win and the others
+                        // keep their value, whatever the carry would have done.
+                        mtime <= mtime;
+                        for (lane=0; lane<4; lane=lane+1)
+                            if (req_wstrb[lane])
+                                mtime[(hi ? 32 : 0)+lane*8 +: 8] <= req_wdata[lane*8 +: 8];
+                    end else if (cmp_sel) begin
+                        for (lane=0; lane<4; lane=lane+1)
+                            if (req_wstrb[lane])
+                                mtimecmp[hart][(hi ? 32 : 0)+lane*8 +: 8] <= req_wdata[lane*8 +: 8];
                     end
+                end else if (cmp_sel) begin
+                    resp_rdata <= hi ? mtimecmp[hart][63:32] : mtimecmp[hart][31:0];
+                end else if (time_sel) begin
+                    resp_rdata <= hi ? mtime[63:32] : mtime[31:0];
                 end
-            end else if (resp_rdy) begin
-                resp_val <= 1'b0;
             end
         end
     end

@@ -92,15 +92,18 @@ module core #(
     reg         redirected_X;      // so has the branch or jalr in X
 
     wire stall_D, stall_X, stall_M;
+    // interrupts (see irq_take, in the X stage)
+    wire csr_mie_out, csr_irq_elig;
+    wire [31:0] csr_irq_cause;
+    wire irq_hold = !rst && csr_irq_elig && csr_mie_out;  // one is wanted and allowed: D holds
+    // D waits behind a CSR write. The write may allow an interrupt, and then the instruction in D
+    // must not run first.
+    wire i4_stall;
+    wire irq_take;
     wire squash_D;                 // a redirect from X kills D
     wire redirect_D_pulse, redirect_X_pulse;
     wire [31:0] tgt_D, tgt_X;
     wire redirect_any = redirect_D_pulse || redirect_X_pulse;
-
-    // interrupts (see irq_take, in the X stage)
-    wire csr_mie, csr_irq_pending;
-    wire [31:0] csr_irq_cause;
-    wire irq_hold = csr_irq_pending && csr_mie && !rst;  // one is wanted and allowed: D holds
     wire [31:0] redirect_tgt = redirect_X_pulse ? tgt_X : tgt_D;  // X is older
 
     // take a response if it is on the wrong path (and drop it), or if D has room for it
@@ -462,6 +465,7 @@ module core #(
     reg         md_X, md_isdiv_X;   // mul/div, waiting in X for its result
     reg         poison_X, illegal_X, ecall_X, ebreak_X, mret_X, jalmis_X;
     reg         csr_X, csr_wen_X;
+    assign i4_stall = val_X && csr_X && csr_wen_X;
     reg  [1:0]  csr_op_X;
     reg  [31:0] csr_wdata_X;
     reg         amo_X, lr_X, sc_X;      // atomics
@@ -541,20 +545,17 @@ module core #(
     assign redirect_D_pulse = val_D && d_legal && d_jal && !d_jal_mis &&
                               !redirected_D && !squash_D && !irq_hold;
 
-    // D waits behind a CSR write. The write may allow an interrupt, and then the instruction in D
-    // must not run first.
-    wire csr_write_X = val_X && csr_X && csr_wen_X;
-
     // A mul/div request is sent as the instruction moves from D to X; D waits while the unit is
     // busy. It is never cancelled: a mul/div cannot trap, and X kills only younger instructions.
     wire d_md_op = val_D && d_legal && d_md;
     wire md_req_rdy_sel;
     wire md_req_val = d_md_op && !squash_D && !stall_X && !load_use &&
-                      !m_use_hazard && !irq_hold && !csr_write_X;
+                      !m_use_hazard && !irq_hold && !i4_stall;
     wire md_req_fire = md_req_val && md_req_rdy_sel;
 
     // D stalls
-    assign stall_D = val_D && (irq_hold || csr_write_X || stall_X || load_use || m_use_hazard ||
+    assign stall_D = val_D && (irq_hold || i4_stall || stall_X || load_use ||
+                               m_use_hazard ||
                                (d_md_op && !md_req_rdy_sel));
     wire d_advance = val_D && !stall_D && !squash_D;
 
@@ -710,7 +711,7 @@ module core #(
     // An interrupt is taken when D has been held until everything older is done. Nothing that has
     // started is ever cancelled: a memory request or a mul/div runs to its end first. If an older
     // instruction traps or turns interrupts off, irq_hold falls and the interrupt waits.
-    wire irq_take = irq_hold && val_D && !val_X && !val_M && !val_W;
+    assign irq_take = irq_hold && val_D && !val_X && !val_M && !val_W;
 
     wire [31:0] csr_mtvec_base, csr_mepc_out;
     assign tgt_X = (x_trap_take || irq_take) ? csr_mtvec_base
@@ -764,7 +765,9 @@ module core #(
             if (lr_X) begin
                 res_armed_r <= 1'b1;
                 res_line_r  <= op0_X[31:4];
-            end else if (sc_X || store_X || amo_X || mret_X) begin
+            end else if (sc_X || store_X || amo_X) begin
+                res_armed_r <= 1'b0;
+            end else if (mret_X) begin
                 res_armed_r <= 1'b0;
             end
         end
@@ -829,8 +832,8 @@ module core #(
     wire csr_commit_w = csr_X && csr_wen_X && !x_trap && x_advance;
 
     csr_file #(.HART_ID(HART_ID)) u_csr (
-        .clk(clk), .rst(rst),
-        .timer_irq(timer_irq), .soft_irq(soft_irq), .ext_irq(ext_irq),
+        .clk(clk), .rst(rst), .timer_irq(timer_irq),
+        .soft_irq(soft_irq), .ext_irq(ext_irq),
         .addr(inst_X[31:20]),
         .op(csr_op_X),
         .wen(csr_commit_w),
@@ -846,7 +849,8 @@ module core #(
         .mret_en(x_mret_take),
         .mtvec_base(csr_mtvec_base),
         .mepc_out(csr_mepc_out),
-        .mie_out(csr_mie), .irq_pending(csr_irq_pending), .irq_cause(csr_irq_cause)
+        .mie_out(csr_mie_out), .irq_elig(csr_irq_elig),
+        .irq_cause(csr_irq_cause)
     );
 
     // ---------------------------------------------------------------- M stage

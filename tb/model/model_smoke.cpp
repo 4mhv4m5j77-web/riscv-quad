@@ -506,7 +506,51 @@ void observation_and_bounds_tests() {
   assert(!mem.set_halt_addr(0x00010000u, true));
 }
 
+void interrupt_device_tests() {
+  const uint32_t msip = mcore::kPeriphBase + 0x300;
+  const uint32_t mtime = mcore::kPeriphBase + 0x280;
+  const uint32_t mtimecmp = mcore::kPeriphBase + 0x200;
+  for (unsigned cores : {1u, 4u}) {
+    DirectMem mem(nullptr, cores);
+    // On the one-core bus these accesses succeed, read zero and never interrupt.
+    assert(mem.levels(0) == 0);
+    put(mem, msip, 1);
+    assert(peek(mem, msip) == (cores == 1 ? 0u : 1u));
+    assert(mem.levels(0) == (cores == 1 ? 0u : 1u << 3));
+    put(mem, msip, 0);
+    assert(peek(mem, msip) == 0);
+    assert(mem.levels(0) == 0);
+
+    assert(peek(mem, mtimecmp) == (cores == 1 ? 0u : UINT32_MAX));
+    put(mem, mtimecmp, 6);
+    put(mem, mtimecmp + 4, 1);
+    put(mem, mtime + 4, 1);
+    put(mem, mtime, 5);
+    mem.tick_devices();  // Writing mtime replaces this tick.
+    assert(peek(mem, mtimecmp) == (cores == 1 ? 0u : 6u));
+    assert(peek(mem, mtimecmp + 4) == (cores == 1 ? 0u : 1u));
+    assert(peek(mem, mtime) == (cores == 1 ? 0u : 5u));
+    assert(peek(mem, mtime + 4) == (cores == 1 ? 0u : 1u));
+    assert(mem.levels(0) == 0);
+    mem.tick_devices();
+    assert(peek(mem, mtime) == (cores == 1 ? 0u : 6u));
+    assert(mem.levels(0) == (cores == 1 ? 0u : 1u << 7));
+  }
+}
+
 void uart_semantics_tests() {
+  for (unsigned cores : {1u, 4u}) {
+    DirectMem dev(nullptr, cores);
+    const auto word = mcore::MemSize::Word;
+    assert(dev.store(0, mcore::kPeriphBase + 8, word, ~0u).ok);
+    assert(dev.store(0, mcore::kPeriphBase + 12, word, ~0u).ok);
+    auto ie = dev.load(0, mcore::kPeriphBase + 8, word);
+    auto ip = dev.load(0, mcore::kPeriphBase + 12, word);
+    assert(ie.ok && ie.value == (cores == 1 ? 0u : 3u));
+    assert(ip.ok && ip.value == (cores == 1 ? 0u : 2u));
+    assert(bool(dev.levels(0) & (1u << 11)) == (cores == 4));
+  }
+
   std::ostringstream uart;
   DirectMem mem(&uart);
   const auto status = mem.load(0, mcore::kPeriphUartStatus, mcore::MemSize::Word);
@@ -640,6 +684,7 @@ int main(int argc, char **argv) {
   interrupt_tests();
   csr_corner_tests();
   observation_and_bounds_tests();
+  interrupt_device_tests();
   uart_semantics_tests();
   model_config_and_sim_exit_tests();
   peripheral_bounds_test();

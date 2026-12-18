@@ -16,9 +16,11 @@ EXTRA_LIBS := $(filter-out %/libgcc.a,$(EXTRA_LIBS))
 EXTRA_LIBS += $(shell $(CC) -march=rv32im_zicsr -mabi=ilp32 --print-libgcc-file-name)
 
 # Keep the build directory's name out of the files, so that they are the same
-# wherever they are built
+# wherever they are built, and the compiler's installation folder too
 
 ARCHOPTIMIZATION += -ffile-prefix-map=$(dir $(TOPDIR))=
+ARCHOPTIMIZATION += -ffile-prefix-map=$(abspath $(dir $(shell command -v $(CC)))..)=riscv-none-elf-gcc
+ARCHOPTIMIZATION += -ffile-prefix-map=$(realpath $(dir $(shell command -v $(CC)))..)=riscv-none-elf-gcc
 
 ARCHSCRIPT += $(BOARD_DIR)$(DELIM)scripts$(DELIM)ld.script
 

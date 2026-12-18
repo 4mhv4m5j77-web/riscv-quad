@@ -1,8 +1,8 @@
 # How the chip is tested
 
-    make test           # 272 tests, about 7 minutes on 4 cores
-    make test-full      # 1,198 tests, about 32 minutes on 4 cores
-    make test-nuttx     # 39 tests of NuttX, about 14 minutes on 4 cores; needs the download in nuttx/README.md
+    make test           # 273 tests, about 7 minutes on 4 cores
+    make test-full      # 1,200 tests, about 35 minutes on 4 cores
+    make test-nuttx     # 40 tests of NuttX, about 14 minutes on 4 cores; needs the download in nuttx/README.md
 
 Each test prints one line. If one fails, the last line says which, and where its log is.
 
@@ -45,7 +45,7 @@ kind, and then the chip has to agree.
 | `test-nuttx` | [NuttX](../nuttx/README.md) on the four-core chip: start-up, the shell, line editing, pasting, Ctrl-C, files, timers, many programs at once, and `mnist`, whose 160 results are compared with a separate calculation in Python. Once, NuttX comes through the boot loader over the serial line, on the board's memory path; there the serial line runs at 8 clock cycles a bit instead of 564, to save time. |
 
 `make test` runs the first five of these, `test-arch`, `test-icarus` and most of `test-scripts`. `test-nuttx` runs only by itself,
-because NuttX is not in this repository.
+because NuttX's source is not in this repository.
 
 ## Would the tests notice a bug?
 
@@ -56,13 +56,15 @@ are all in `tb/mutations.py`. We picked them, so this shows that these 45 are no
 ## What is not tested
 
 - **The board, mostly.** All of this is simulation. What has run on a real board is one session in [recordings](recordings/):
-  the three programs, 20 resets and NuttX, nothing more.
+  the three programs, 20 resets and NuttX, nothing more, on this version of the chip and boot loader (and, before it, the
+  same session on an earlier version).
 - **The real DDR3 memory.** Simulation puts an array of memory in place of Xilinx's controller and the memory chips.
 - **Clock crossings.** Simulation cannot show the flip-flop trouble that [known-problems.md](known-problems.md) describes.
 - **That the rings can't jam.** The tests have not seen them jam in the way the chip uses them. With more messages than the
   chip ever sends, they do.
-- **Every program.** Random programs find what nobody thought of, but there are always more. We have run 1,000, with 1.4 million
-  instructions in all, and they found no difference.
+- **Every program.** Random programs find what nobody thought of, but there are always more. `make test-full` runs 256 of
+  them, 512 times (128 seeds, each a one-core program, run on the core and on the one-core chip, and a four-core program, run
+  at two memory delays), and on this version they found no difference.
 - **All orders of events.** Four cores can get in each other's way in more ways than any test can try.
 - **The time an interrupt can take.** The tests predict it, but do not say how long it can be when memory is slow.
 - **Traps, only by what follows.** The chip does not report a trap as such; tests see where it goes next and what the handler

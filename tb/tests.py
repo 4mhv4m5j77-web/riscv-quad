@@ -154,6 +154,8 @@ def cases(group, target):
     elif group in ('test-boot', 'test-reset'):
         if group == 'test-boot':
             yield simulation('board', 'reset-button')
+            exe = 'build/obj_post/run'
+            yield 'long-post', [exe], [*PYTHON, 'tb/boot/check.py', 'long-post', exe]
             for hart in range(4):
                 for point in range(3):
                     image = f'build/sparse/start_{hart}_{point}.elf'
@@ -178,6 +180,7 @@ def cases(group, target):
         from nuttx.host import HOST
         if not __debug__:
             raise ValueError('test-nuttx requires Python assertions')
+        yield 'rebuilt-images', [], [*PYTHON, 'tb/board/test_published.py', 'nuttx']
         yield 'serial-boot', [], [*PYTHON, '-m', 'tb.nuttx.boot']
         names = [c.__name__ for c in CHECKS + HOST] + [f'boot_late_{h}' for h in range(4)]
         for name in names:
@@ -185,11 +188,11 @@ def cases(group, target):
     elif group == 'test-scripts':
         yield 'board-session', ['build/obj_boot/run', 'build/serial-print.img'], [
             *PYTHON, 'tb/board/test_session.py']
-        images = [f'build/{name}.img' for name in ('atomics_mt', 'mnist_mt', 'mnist_st')]
-        yield 'board-recordings', images, [*PYTHON, 'tb/board/test_recordings.py']
         for name in ('report', 'patterns', 'images'):
-            yield 'recorded-' + name, images if name == 'images' else [], [
-                *PYTHON, 'tb/board/test_published.py', name]
+            yield 'recorded-' + name, [], [*PYTHON, 'tb/board/test_published.py', name]
+        images = [f'build/{name}.img' for name in ('atomics_mt', 'mnist_mt', 'mnist_st')]
+        yield 'rebuilt-images', ['-B', *images], [*PYTHON, 'tb/board/test_published.py', 'bare-metal']
+        yield 'board-recordings', images, [*PYTHON, 'tb/board/test_recordings.py']
         yield 'board-shell', [], [*PYTHON, 'tb/board/test_shell.py']
         for mode in ('pipe', 'pty'):
             cmd = [*PYTHON, 'tb/host/keyboard.py', mode]
@@ -243,9 +246,8 @@ def logged_case(task, group, logs, make, jobs):
                 log.flush()
                 print_counts(Path(deps[-1]).with_suffix('.elf'), path, log)
         except (OSError, ValueError, subprocess.SubprocessError) as err:
-            if (name == 'recorded-images' and isinstance(err, subprocess.CalledProcessError)
+            if (name == 'rebuilt-images' and isinstance(err, subprocess.CalledProcessError)
                     and err.cmd == cmd and err.returncode == 77):
-                log.flush()
                 print(f'SKIP {group} {name}: {path.read_text().splitlines()[-1]}', flush=True)
                 return 'skipped'
             print(err, file=log)
@@ -296,8 +298,14 @@ def main(target, make, jobs, *groups):
                     failed.append(result)
                 else:
                     passed += 1
-    result = 'failed ' + ', '.join(failed) if failed else 'all passed'
-    print(f'{target}: {passed} passed, {skipped} skipped, {result}', flush=True)
+    summary = f'{target}: {passed} passed'
+    if skipped:
+        summary += f', {skipped} skipped'
+    if failed:
+        summary += ', failed ' + ', '.join(failed)
+    elif not skipped:
+        summary += ', all passed'
+    print(summary, flush=True)
     return bool(failed)
 
 

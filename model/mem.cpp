@@ -108,11 +108,11 @@ void DirectMem::retire(unsigned hart) {
 MemResult DirectMem::periph_load(uint32_t addr, MemSize size) const {
   uint32_t word = 0;
   const uint32_t word_addr = addr & ~0x3u;
-  if (devices_.mapped(addr - kPeriphBase)) {
+  if (has_interrupts() && devices_.mapped(addr - kPeriphBase)) {
     word = devices_.read(addr - kPeriphBase);
-  } else if (uart_present_ && word_addr == kPeriphBase + 8) {
+  } else if (uart_present_ && has_interrupts() && word_addr == kPeriphBase + 8) {
     word = uart_ie_;
-  } else if (uart_present_ && word_addr == kPeriphBase + 12) {
+  } else if (uart_present_ && has_interrupts() && word_addr == kPeriphBase + 12) {
     word = 2;  // The instruction model delivers each output byte immediately.
   } else if (uart_present_ && word_addr == kPeriphUartStatus) {
     word = 0x6u;
@@ -142,12 +142,12 @@ StoreResult DirectMem::periph_store(uint32_t addr, MemSize size, uint32_t value)
     *uart_ << static_cast<char>(value & 0xFFu);
     uart_->flush();
   }
-  if (devices_.mapped(addr - kPeriphBase)) {
+  if (has_interrupts() && devices_.mapped(addr - kPeriphBase)) {
     unsigned lane = addr % 4;
     unsigned lanes = ((1u << unsigned(size)) - 1) << lane;
     wrote_time_ |= devices_.write(addr - kPeriphBase, value << (8 * lane), lanes);
   }
-  if (uart_present_ && addr == kPeriphBase + 8) uart_ie_ = value & 3;
+  if (uart_present_ && has_interrupts() && addr == kPeriphBase + 8) uart_ie_ = value & 3;
   if (addr == kPeriphLed) led_ = value & 0xfu;  // Only byte lane zero drives the LEDs.
   if ((addr & ~0x3u) == kPeriphSimExit) {
     const uint32_t byte_offset = addr & 0x3u;

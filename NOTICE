@@ -5,6 +5,7 @@ RISC-V architecture tests
     International, under the BSD 3-clause licence. https://github.com/riscv-non-isa/riscv-arch-test
     One file of them, riscv-test-suite/env/encoding.h, is copyright the Regents of the University of California, under the
     terms at its top.
+    Comments in its generated test sources name folders on their authors' machines; they are kept as they are upstream.
 
 Sail
     tb/arch/sail.json is made from the default settings of the Sail model of RISC-V, which is under the BSD 2-clause licence,
@@ -12,7 +13,12 @@ Sail
 
 NuttX
     nuttx/port follows Apache NuttX (Copyright 2020 The Apache Software Foundation) and is, like it, under the Apache License
-    2.0: nuttx/port/LICENSE. NuttX itself is not included. https://nuttx.apache.org
+    2.0: nuttx/port/LICENSE. NuttX's source is not included; nuttx/README.md says how to download it. Two NuttX programs
+    that were sent to the board are included, built from NuttX 12.8.0 and its apps with this port, under the same
+    licence: docs/recordings/2026-12-11/inputs/nuttx.img and docs/recordings/2026-12-17/inputs/nuttx.img. They contain
+    NuttX's shell and the programs of its apps that the port's configuration selects. NuttX's own licence and notice,
+    which list the parts of NuttX under other terms, are beside them: docs/recordings/NUTTX-LICENSE and NUTTX-NOTICE.
+    https://nuttx.apache.org
 
 MNIST
     fw/generated/mnist_data.h contains 16 pictures from the MNIST database of handwritten digits by Yann LeCun, Corinna

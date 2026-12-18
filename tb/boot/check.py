@@ -64,6 +64,27 @@ def load_old(line):
     status(line, 1, b'\x06')
 
 
+def long_post(line):
+    symbols = subprocess.check_output([os.environ['CROSS'] + 'nm', 'build/loader.elf'], text=True)
+    words = {row.split()[-1]: int(row.split()[0], 16) for row in symbols.splitlines()
+             if '__boot_' in row}
+    lo = words['__boot_loadcyc_lo']
+    if lo != words['__boot_entry'] + 4 or words['__boot_loadcyc_hi'] != lo + 4:
+        raise ValueError('unexpected boot word layout')
+    data = bytes(range(256)) * 128
+    line.quiet(0.002)  # Counting from reset would include this delay.
+    before = line.cycles
+    exchange(line, s.HEADER, 0, packet(data)[:20], ack(0))
+    after = line.cycles
+    for seq, at in enumerate(range(0, len(data), s.DATA_PER_FRAME), 1):
+        exchange(line, s.DATA, seq, data[at:at + s.DATA_PER_FRAME], ack(seq))
+    # Ask during the CRC sweep. The loader must handle input before it finishes.
+    line.write(s.frame(s.STATUS, seq))
+    line.command(f'post {lo} {before} {after}')
+    line.expect(b'RB')
+    exchange(line, s.STATUS, seq, b'', b'R\x06')
+
+
 def finish(line, image, name):
     stop = line.cycles + 80000000
     while line.exit < 0 and line.cycles < stop:
@@ -169,6 +190,8 @@ def run(line, name):
     if name.startswith('reset-'):
         return reset_case(line, name[6:])
     line.expect(s.START_MESSAGE, 2)
+    if name == 'long-post':
+        return long_post(line)
     board = s.Board(line)
     program = 'mnist_mt' if name == 'mnist_mt' else 'hello'
     image = Path(f'build/{program}.img').read_bytes()

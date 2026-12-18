@@ -1,7 +1,7 @@
 // Connect the device adapter to the UART for bus and serial checks.
 `timescale 1 ns / 1 ps
 module uart_adapter_tb_top #(
-    parameter CLK_DIV = 4096, RX_2K = 0
+    parameter CLK_DIV = 4096, RX_2K = 0, IRQ = 0
 ) (
     input  wire        clk,
     input  wire        rst,
@@ -38,7 +38,7 @@ module uart_adapter_tb_top #(
         .wdata(uart_wdata), .rdata(uart_rdata)
     );
 
-    uart #(.CLK_DIV(CLK_DIV), .RX_2K(RX_2K)) u_uart (
+    uart #(.CLK_DIV(CLK_DIV), .RX_2K(RX_2K), .IRQ(IRQ)) u_uart (
         .clk(clk), .rst_n(!rst),
         .sel(uart_sel), .ready(uart_ready),
         .wstrb(uart_wstrb), .addr(uart_addr),

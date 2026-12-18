@@ -38,10 +38,11 @@ class DirectMem : public MemPort {
 
   void retire(unsigned hart) override;
   unsigned levels(unsigned hart) const {
+    if (!has_interrupts()) return 0;
     return devices_.levels(hart) | (unsigned(uart_present_ && (uart_ie_ & 2)) << 11);
   }
   void tick_devices() {
-    if (!wrote_time_) devices_.tick();
+    if (has_interrupts() && !wrote_time_) devices_.tick();
     wrote_time_ = false;
   }
   MemResult fetch32(uint32_t addr) override;
@@ -83,6 +84,8 @@ class DirectMem : public MemPort {
   bool write_word_raw(uint32_t addr, uint32_t value);
   void invalidate_others(unsigned hart, uint32_t line);
   void clear_issuer(unsigned hart);
+  // soc_single has no timer, software requests or UART interrupt registers.
+  bool has_interrupts() const { return num_harts_ > 1; }
   MemResult periph_load(uint32_t addr, MemSize size) const;
   StoreResult periph_store(uint32_t addr, MemSize size, uint32_t value);
 

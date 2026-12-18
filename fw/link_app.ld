@@ -28,7 +28,7 @@ SECTIONS
     .data   : { . = ALIGN(4); *(.data*) *(.sdata*) } > DDRAPP
 
     /* Where cores 1 to 3 go when bthread_run starts them. */
-    .app_boot_entry :
+    .app_boot_flags :
     {
         . = ALIGN(4);
         __boot_entry = .;
@@ -61,4 +61,6 @@ SECTIONS
     } > DDRAPP
 }
 
+ASSERT(__boot_entry >= ORIGIN(DDRAPP) && __boot_entry < _app_load_end,
+       "the boot entry word is outside the loaded image")
 ASSERT(_app_ddr_shared_end <= _app_load_end, "the shared data is outside the loaded image")

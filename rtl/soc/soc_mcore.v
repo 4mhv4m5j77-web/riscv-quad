@@ -167,8 +167,9 @@ module soc_mcore #(
     wire [127:0] pp_resp_rdata;           // 4 x [31:0]
 
     // interrupt requests, one bit per core; the UART's goes to all four
-    wire [3:0]   timer_irq, soft_irq;
-    wire         uart_irq;
+    wire [3:0] timer_irq;
+    wire [3:0] soft_irq;
+    wire       ext_irq;
 
     // --------------------------------------------- cores, I-caches and splitters
     // sc_fail, the result of a store-conditional, goes from cachenet straight to the core. The
@@ -186,8 +187,9 @@ module soc_mcore #(
         wire [3:0]  dmem_req_wstrb;
 
         core #(.HART_ID(LHART)) u_core (
+            .timer_irq(timer_irq[c]),
+            .soft_irq(soft_irq[c]), .ext_irq(ext_irq),
             .clk(clk), .rst(rst),
-            .timer_irq(timer_irq[c]), .soft_irq(soft_irq[c]), .ext_irq(uart_irq),
             .imem_req_val(imem_req_val), .imem_req_rdy(imem_req_rdy),
             .imem_req_addr(imem_req_addr),
             .imem_resp_val(imem_resp_val), .imem_resp_rdy(imem_resp_rdy),
@@ -375,49 +377,40 @@ module soc_mcore #(
     // soc_ctrl is at 0x100-0x1FF, the timers at 0x200-0x2FF, the software interrupts at 0x300-0x3FF
     // and, with P_UART_REAL=1, the UART at 0x000-0x00F. Any other address reads 0 and ignores
     // writes (LEG_SHIM). The choice is registered when a request is accepted, because the address
-    // may change before the response.
-    localparam [2:0] LEG_SHIM = 3'd0, LEG_CTRL = 3'd1, LEG_UART = 3'd2, LEG_TIMER = 3'd3,
-                     LEG_MSIP = 3'd4;
+    // may change before the response. With P_UART_REAL=0, uart_sel is a constant 0.
+    localparam [1:0] LEG_SHIM = 2'd0, LEG_CTRL = 2'd1, LEG_UART = 2'd2, LEG_TIMER = 2'd3;
+    // LEG_TIMER serves both the timers (0x200) and the software interrupts (0x300); addr[8] picks one.
+    wire        timer_sel = (parb_req_addr[11:9] == 3'b001);
+    wire        ctrl_sel = (parb_req_addr[11:8] == 4'h1);
     wire        uart_sel = (P_UART_REAL != 0) && (parb_req_addr[11:4] == 8'h00);
-    wire [2:0]  leg_sel  = (parb_req_addr[11:8] == 4'h1) ? LEG_CTRL
-                         : (parb_req_addr[11:8] == 4'h2) ? LEG_TIMER
-                         : (parb_req_addr[11:8] == 4'h3) ? LEG_MSIP
-                         : uart_sel                      ? LEG_UART : LEG_SHIM;
+    wire [1:0]  leg_sel  = ctrl_sel ? LEG_CTRL
+                         : uart_sel ? LEG_UART : timer_sel ? LEG_TIMER : LEG_SHIM;
     wire        ctrl_req_val, ctrl_req_rdy, ctrl_resp_val, ctrl_resp_rdy;
     wire [31:0] ctrl_resp_rdata;
     wire        ua_req_val, ua_req_rdy, ua_resp_val, ua_resp_rdy;
     wire [31:0] ua_resp_rdata;
-    wire        tm_req_val, tm_req_rdy, tm_resp_val, tm_resp_rdy;
-    wire [31:0] tm_resp_rdata;
-    wire        ms_req_val, ms_req_rdy, ms_resp_val, ms_resp_rdy;
-    wire [31:0] ms_resp_rdata;
+    wire timer_req_rdy, timer_resp_val;
+    wire [31:0] timer_resp_rdata;
     reg         route_pend_r;         // a request is in progress
-    reg  [2:0]  route_leg_r;          // where it went
+    reg  [1:0]  route_leg_r;          // where it went
     wire        shim_resp_val = route_pend_r && (route_leg_r == LEG_SHIM);
 
     assign ctrl_req_val  = parb_req_val && (leg_sel == LEG_CTRL) && !route_pend_r;
     assign ua_req_val    = parb_req_val && (leg_sel == LEG_UART) && !route_pend_r;
-    assign tm_req_val    = parb_req_val && (leg_sel == LEG_TIMER) && !route_pend_r;
-    assign ms_req_val    = parb_req_val && (leg_sel == LEG_MSIP) && !route_pend_r;
     assign parb_req_rdy  = !route_pend_r &&
-                           (leg_sel == LEG_CTRL  ? ctrl_req_rdy
-                          : leg_sel == LEG_UART  ? ua_req_rdy
-                          : leg_sel == LEG_TIMER ? tm_req_rdy
-                          : leg_sel == LEG_MSIP  ? ms_req_rdy : 1'b1);
-    assign parb_resp_val = (route_leg_r == LEG_CTRL)  ? ctrl_resp_val
-                         : (route_leg_r == LEG_UART)  ? ua_resp_val
-                         : (route_leg_r == LEG_TIMER) ? tm_resp_val
-                         : (route_leg_r == LEG_MSIP)  ? ms_resp_val
+                           (leg_sel == LEG_CTRL ? ctrl_req_rdy
+                          : leg_sel == LEG_UART ? ua_req_rdy
+                          : leg_sel == LEG_TIMER ? timer_req_rdy : 1'b1);
+    assign parb_resp_val = (route_leg_r == LEG_CTRL) ? ctrl_resp_val
+                         : (route_leg_r == LEG_UART) ? ua_resp_val
+                         : (route_leg_r == LEG_TIMER) ? timer_resp_val
                          : shim_resp_val;
-    assign parb_resp_rdata = (route_leg_r == LEG_CTRL)  ? ctrl_resp_rdata
-                           : (route_leg_r == LEG_UART)  ? ua_resp_rdata
-                           : (route_leg_r == LEG_TIMER) ? tm_resp_rdata
-                           : (route_leg_r == LEG_MSIP)  ? ms_resp_rdata
+    assign parb_resp_rdata = (route_leg_r == LEG_CTRL) ? ctrl_resp_rdata
+                           : (route_leg_r == LEG_UART) ? ua_resp_rdata
+                           : (route_leg_r == LEG_TIMER) ? timer_resp_rdata
                            : 32'd0;
     assign ctrl_resp_rdy = route_pend_r && (route_leg_r == LEG_CTRL) && parb_resp_rdy;
     assign ua_resp_rdy   = route_pend_r && (route_leg_r == LEG_UART) && parb_resp_rdy;
-    assign tm_resp_rdy   = route_pend_r && (route_leg_r == LEG_TIMER) && parb_resp_rdy;
-    assign ms_resp_rdy   = route_pend_r && (route_leg_r == LEG_MSIP) && parb_resp_rdy;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -434,22 +427,40 @@ module soc_mcore #(
     end
 
     // ----------------------------------------- timers and software interrupts
+    // Which of the two a request went to is registered when it is accepted, like the leg.
+    wire        msip_sel = parb_req_addr[8];      // 0x300-0x3FF
+    reg         route_msip_r;
+    wire        mt_req_rdy, mt_resp_val, ms_req_rdy, ms_resp_val;
+    wire [31:0] mt_resp_rdata, ms_resp_rdata;
+    wire        dev_req_val  = parb_req_val && (leg_sel == LEG_TIMER) && !route_pend_r;
+    wire        dev_resp_rdy = route_pend_r && (route_leg_r == LEG_TIMER) && parb_resp_rdy;
+    always @(posedge clk) begin
+        if (rst)
+            route_msip_r <= 1'b0;
+        else if (dev_req_val && timer_req_rdy)
+            route_msip_r <= msip_sel;
+    end
     mtimer u_mtimer (
         .clk(clk), .rst(rst),
-        .req_val(tm_req_val), .req_rdy(tm_req_rdy), .req_we(parb_req_we),
+        .req_val(dev_req_val && !msip_sel),
+        .req_rdy(mt_req_rdy), .req_we(parb_req_we),
         .req_addr(parb_req_addr[7:0]), .req_wdata(parb_req_wdata),
-        .req_wstrb(parb_req_wstrb),
-        .resp_val(tm_resp_val), .resp_rdy(tm_resp_rdy), .resp_rdata(tm_resp_rdata),
-        .irq(timer_irq)
+        .req_wstrb(parb_req_wstrb), .resp_val(mt_resp_val),
+        .resp_rdy(dev_resp_rdy && !route_msip_r),
+        .resp_rdata(mt_resp_rdata), .irq(timer_irq)
     );
     msip u_msip (
         .clk(clk), .rst(rst),
-        .req_val(ms_req_val), .req_rdy(ms_req_rdy), .req_we(parb_req_we),
+        .req_val(dev_req_val && msip_sel),
+        .req_rdy(ms_req_rdy), .req_we(parb_req_we),
         .req_addr(parb_req_addr[7:0]), .req_wdata(parb_req_wdata),
-        .req_wstrb(parb_req_wstrb),
-        .resp_val(ms_resp_val), .resp_rdy(ms_resp_rdy), .resp_rdata(ms_resp_rdata),
-        .irq(soft_irq)
+        .req_wstrb(parb_req_wstrb), .resp_val(ms_resp_val),
+        .resp_rdy(dev_resp_rdy && route_msip_r),
+        .resp_rdata(ms_resp_rdata), .irq(soft_irq)
     );
+    assign timer_req_rdy    = msip_sel ? ms_req_rdy : mt_req_rdy;
+    assign timer_resp_val   = route_msip_r ? ms_resp_val : mt_resp_val;
+    assign timer_resp_rdata = route_msip_r ? ms_resp_rdata : mt_resp_rdata;
 
     // ------------------------------------------------------------------ UART
     generate if (P_UART_REAL != 0) begin : g_uart
@@ -466,19 +477,18 @@ module soc_mcore #(
             .sel(u_sel), .ready(u_ready), .wstrb(u_wstrb), .addr(u_addr),
             .wdata(u_wdata), .rdata(u_rdata)
         );
-        uart #(.CLK_DIV(P_UART_CLK_DIV), .RX_2K(P_UART_RX2K)) u_uart (
+        uart #(.CLK_DIV(P_UART_CLK_DIV), .RX_2K(P_UART_RX2K), .IRQ(1)) u_uart (
             .clk(clk), .rst_n(!rst),
             .sel(u_sel), .ready(u_ready), .wstrb(u_wstrb), .addr(u_addr),
             .wdata(u_wdata), .rdata(u_rdata),
-            .irq(uart_irq),
-            .tx(uart_tx), .rx(uart_rx)
+            .tx(uart_tx), .rx(uart_rx), .irq(ext_irq)
         );
     end else begin : g_nouart
         assign ua_req_rdy    = 1'b1;   // never used: uart_sel is 0
         assign ua_resp_val   = 1'b0;
         assign ua_resp_rdata = 32'd0;
         assign uart_tx       = 1'b1;   // line idle
-        assign uart_irq      = 1'b0;
+        assign ext_irq       = 1'b0;
     end endgenerate
 
     // With DDR3, LED 1 shows that the memory is ready instead of its GPIO bit.
@@ -488,7 +498,7 @@ module soc_mcore #(
                ? {led_gpio[3:2], calib_ok, led_gpio[0]}
                : led_gpio;
 
-    soc_ctrl #(.NUM_CORES(32'd4),
+    soc_ctrl #(.VERSION(32'h0000_0004), .NUM_CORES(32'd4),
                .P_CALIB_EN(P_DDR_REAL)) u_ctrl (
         .clk(clk), .rst_n(!rst),
         .calib_status(calib_ok && (P_DDR_REAL != 0)),

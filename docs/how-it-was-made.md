@@ -61,14 +61,16 @@ Models changed during the project, and the records say which did what.
 - **Codex:** gpt-5.5 and gpt-5.6-sol in July. A count of all its session logs on 2 September showed gpt-5.6-sol from 21 July on;
   the records had said gpt-5.5, because nobody had fixed the model and the tool used its default. From September gpt-6-astra.
   In October, astra for the chip and for hard reasoning, gpt-6.1-sol for the tests and the rest. From 20 November, gpt-6.2-astra
-  for every call about the hardware, tests included.
+  for every call about the hardware, tests included; from 12 December, gpt-6.3-astra.
 - **Claude, writing:** the model of each session is not always recorded. The records name Opus 4.8 and Fable 5.1 in September.
   This copy was made with Opus 5.5.
 - **Claude, reviewing:** a fresh Fable 5.1 by default. From 23 September, Opus 5.5 when Eli chose it, the first time because
   Fable's usage limit had been reached. From 25 November, Fable 5.2: Eli asked for "the newest."
 - **The outside review, 13 October:** Claude Fable 5.1, Claude Opus 5.5 and gpt-6-astra, each reading the whole project on its own.
-- **The audit and this copy, December:** Claude Opus 5.5 and gpt-6.2-astra. Eli held back publishing until the newest models
+- **The audit and this copy, 11 December:** Claude Opus 5.5 and gpt-6.2-astra. Eli held back publishing until the newest models
   had read it.
+- **The re-made copy, 17 and 18 December:** written by Claude Opus 5.5, its tests by gpt-6.3-astra, read by Claude Fable 5.2
+  and gpt-6.3-astra.
 
 ## When
 
@@ -79,7 +81,8 @@ Models changed during the project, and the records say which did what.
 | 13 August | four cores read the digits on the board |
 | 27 September | the Zba and Zbb instructions |
 | 13 to 14 October | an outside review, below; every atomic instruction runs on the board |
-| 11 December | interrupts, the reset fix, NuttX on four cores; an audit, below; this copy, and its one board session |
+| 11 December | interrupts, the reset fix, NuttX on four cores; an audit, below; this copy, and its first board session |
+| 17 December | this copy re-made from the reviewed design, and NuttX from the reviewed port; its second board session |
 
 The original has 602 commits over those five months.
 
@@ -115,9 +118,16 @@ The short version: the chip was real and it worked; the problem was how it was p
 
 ## This copy
 
-This repository is new: built from the original by a script, without its history or its notes. Codex attacked
-the plan first. Codex wrote all the new tests, in eleven runs. Codex and a fresh Claude each read the result as a hostile
-stranger would, and what they found was fixed. The full suite ran in a container that has nothing but Ubuntu's packages and no
-network. Then the chip ran on the board once, for [recordings](recordings/).
+This repository is new: built from the original by a script, without its history or its notes. On 11 December, Codex
+attacked the plan first. Codex wrote all the new tests, in eleven runs. Codex and a fresh Claude each read the result as a
+hostile stranger would, and what they found was fixed. The full suite ran in a container that has nothing but Ubuntu's
+packages and no network. Then the chip ran on the board once, for [recordings](recordings/2026-12-11/).
 
-That leaves 272 quick tests, 1,198 in all, 39 for NuttX, 45 deliberate bugs, and one session on one board.
+On 17 December the chip, the boot loader and the NuttX port were made again from the reviewed version of the original,
+changing only comments and the few parts listed beside the script that checks this (outside this repository). Codex wrote
+the tests for it in three runs. The full suite and NuttX's tests ran on the machine they were built on, the chip was built
+for the board, and it ran on the board a second time, for [recordings](recordings/2026-12-17/). Codex and a fresh Claude read
+it as strangers again; the serious points they found were fixed or are in [known-problems.md](known-problems.md), and some
+small ones were left.
+
+That leaves 273 quick tests, 1,200 in all, 40 for NuttX, 45 deliberate bugs, and two sessions on one board.

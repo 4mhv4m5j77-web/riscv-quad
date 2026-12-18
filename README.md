@@ -53,7 +53,9 @@ not counting comments.
 - **It has bugs.** [docs/known-problems.md](docs/known-problems.md) lists all we know of. The worst, crash text after a reset, is
   fixed: on the board, 20 resets at different moments each gave a clean start ([docs/recordings](docs/recordings/), with the old
   crash text in [before-interrupts](docs/recordings/before-interrupts/)).
-- **It has run on one board, once.** One session of a few minutes, all of it recorded. Everything else here is simulation.
+- **This version has run on one board, once.** One session of a few minutes, all of it recorded, on 17 December 2026; the
+  version before it ran the same session on 11 December, and the older recordings are of the chip before interrupts
+  ([docs/recordings](docs/recordings/README.md)). Everything else here is simulation.
 - **AI wrote most of it.** Most of this code, its tests and its documentation were written by AI agents (Anthropic's Claude and
   OpenAI's Codex), under Eli's direction. [docs/how-it-was-made.md](docs/how-it-was-made.md) says how: who did what, how each
   change was checked, and what the checking caught and missed.
@@ -68,7 +70,7 @@ isn't.
 
 AI agents wrote it over five months, from July to December 2026, with Eli directing. Claude wrote the chip, its programs and
 the documents. Codex wrote the model of the chip and every test, and never the chip. The models changed along the way; the last
-reviews were by Claude Opus 5.5 and Codex on gpt-6.2-astra. By the end, every change went through the same checks:
+reviews were by Claude Fable 5.2 and Codex on gpt-6.3-astra. By the end, every change went through the same checks:
 
 - the chip runs each test program side by side with the model, and the first difference stops it;
 - Codex and a second Claude, starting fresh, review the change separately, and a serious finding stops it until both agree it is

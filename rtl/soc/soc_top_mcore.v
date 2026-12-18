@@ -8,8 +8,8 @@
 // it, simulation and lint get plain wires. SYNTH_MIG adds Xilinx's DDR3 controller and its pins,
 // and needs P_DDR_REAL=1.
 module soc_top_mcore #(
-    parameter CORE_CLK_MHZ   = 65,
-    parameter BOOT_INIT_FILE = "",
+    parameter CORE_CLK_MHZ   = 70,
+    parameter BOOT_INIT_FILE = "boot_lines.hex",
     // 1 = DDR3 memory; 0 = a small block RAM in its place
     parameter P_DDR_REAL     = 0,
     // 1 = 2 KiB UART receive FIFO; 0 = 16 bytes

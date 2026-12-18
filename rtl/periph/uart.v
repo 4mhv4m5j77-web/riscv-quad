@@ -10,7 +10,8 @@
 //              bit 3: rx_ovf, a received byte was lost (until reset; always 0 if RX_2K = 0)
 //   +0x8 IE    interrupt enables. bit 0: a byte can be read; bit 1: the transmit FIFO is empty
 //   +0xC IP    read-only: the same two bits, true now
-// The interrupt request is on while an enabled bit of IP is set.
+// The interrupt request is on while an enabled bit of IP is set. IE and IP exist only with IRQ = 1
+// (the four-core chip); with IRQ = 0 (the one-core chip) both read 0, ignore writes, and irq is 0.
 // Received bytes wait in a FIFO of 2 KiB (RX_2K = 1) or 16 bytes (RX_2K = 0). A byte that arrives
 // when it is full is lost.
 //
@@ -19,7 +20,8 @@
 // Any wstrb bit makes the access a write.
 module uart #(
     parameter CLK_DIV = 868,           // 100 MHz / 115200 baud
-    parameter RX_2K   = 0              // 1: 2 KiB receive FIFO, 0: 16 bytes
+    parameter RX_2K   = 0,             // 1: 2 KiB receive FIFO, 0: 16 bytes
+    parameter IRQ     = 0              // 1: the IE and IP registers and the interrupt request
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -30,10 +32,10 @@ module uart #(
     input  wire [3:0]  addr,           // byte offset
     input  wire [31:0] wdata,
     output reg  [31:0] rdata,
-    output wire        irq,            // interrupt request
     // pins
     output wire        tx,
-    input  wire        rx
+    input  wire        rx,
+    output wire        irq             // interrupt request
 );
     // ---- transmit FIFO
     reg [7:0] txf [0:15];
@@ -78,11 +80,7 @@ module uart #(
     wire reg_data  = (addr[3:2] == 2'd0);
     wire reg_stat  = (addr[3:2] == 2'd1);
     wire reg_ie    = (addr[3:2] == 2'd2);
-
-    // ---- interrupt request
-    reg  [1:0] ie_r;
-    wire [1:0] ip = {txf_empty, rx_have};
-    assign irq = |(ie_r & ip);
+    wire [1:0] ie_q, ip_q;             // 0 when IRQ = 0
 
     // ---- receive FIFO
     // A byte is complete in the middle of its stop bit. If the stop bit is not high, the byte is
@@ -130,6 +128,24 @@ module uart #(
 
     assign rx_pop = bus_fire && !is_write && reg_data && rx_have;
 
+    // ---- interrupt request
+    generate if (IRQ != 0) begin : g_irq
+        reg [1:0] ie_r;
+        always @(posedge clk) begin
+            if (!rst_n)
+                ie_r <= 2'd0;
+            else if (bus_fire && is_write && reg_ie && wstrb[0])
+                ie_r <= wdata[1:0];
+        end
+        assign ie_q = ie_r;
+        assign ip_q = {txf_empty, rx_have};
+        assign irq  = |(ie_r & ip_q);
+    end else begin : g_noirq
+        assign ie_q = 2'd0;
+        assign ip_q = 2'd0;
+        assign irq  = 1'b0;
+    end endgenerate
+
     always @(posedge clk) begin
         if (!rst_n) begin
             ready     <= 1'b0;
@@ -142,7 +158,6 @@ module uart #(
             rx_divcnt <= 16'd0;
             rx_shift  <= 8'd0;
             rdata     <= 32'd0;
-            ie_r      <= 2'd0;
         end else begin
             ready <= 1'b0;
 
@@ -155,7 +170,6 @@ module uart #(
                         txf[txf_wr[3:0]] <= wdata[7:0];
                         txf_wr           <= txf_wr + 5'd1;
                     end
-                    if (reg_ie && wstrb[0]) ie_r <= wdata[1:0];
                 end else begin
                     if (reg_data) begin
                         if (rx_have) begin
@@ -168,9 +182,9 @@ module uart #(
                                   !rx_have,                 // [1] rx_empty
                                   txf_full};                // [0] tx_full
                     end else if (reg_ie) begin
-                        rdata <= {30'd0, ie_r};
+                        rdata <= {30'd0, ie_q};
                     end else begin
-                        rdata <= {30'd0, ip};
+                        rdata <= {30'd0, ip_q};
                     end
                 end
             end

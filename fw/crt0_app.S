@@ -30,12 +30,16 @@ _astart:
 # Cores 1 to 3, as in crt0.S. The loader starts core 0 only after these three have taken back its
 # request, so the one they see here is bthread_run's.
 _mt_park:
-    csrr t0, mip
-    andi t0, t0, 1 << 3
-    beqz t0, _mt_park
+1:
+    csrr t2, mip
+    andi t2, t2, 8
+    bnez t2, 2f
+    wfi
+    j    1b
+2:
     lui  t1, 0xF0000
-    slli t0, a0, 2
-    add  t1, t1, t0
+    slli t2, a0, 2
+    add  t1, t1, t2
     sw   zero, 0x300(t1)
     la   t1, __boot_entry
     lw   t1, 0(t1)

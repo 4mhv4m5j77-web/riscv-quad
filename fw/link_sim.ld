@@ -37,11 +37,16 @@ SECTIONS
         *(.sdata*)
     } > BOOTRAM
 
-    /* Where cores 1 to 3 go when core 0 starts them. */
-    .boot_entry :
+    /* Where cores 1 to 3 go when core 0 starts them, and the loader's measure of the load time
+     * (cycles from the accepted header to the verified program, 64 bits). */
+    .boot_flags :
     {
         . = ALIGN(4);
         __boot_entry = .;
+        LONG(0);
+        __boot_loadcyc_lo = .;
+        LONG(0);
+        __boot_loadcyc_hi = .;
         LONG(0);
     } > BOOTRAM
 

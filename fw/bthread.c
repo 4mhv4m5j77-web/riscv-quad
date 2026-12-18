@@ -8,9 +8,6 @@
 #include "bthread.h"
 #include <stdint.h>
 
-// Core h's software interrupt request.
-#define MSIP(h) (*(volatile uint32_t *)(0xF0000300u + 4u * (h)))
-
 // Defined in the linker script.
 extern volatile uint32_t __boot_entry;
 
@@ -36,10 +33,10 @@ void bthread_run(void (*fn)(int hartid))
     // done[] can hold the ones of an earlier run.
     __bthread_ctrl.worker_fn = fn;
     __boot_entry = (uint32_t)(uintptr_t)&bthread_worker_entry;
-    for (int h = 1; h < BTHREAD_NUM_HARTS; h++)
+    for (unsigned h = 1; h < BTHREAD_NUM_HARTS; h++)
         __bthread_ctrl.done[h] = 0u;
     for (unsigned h = 1; h < BTHREAD_NUM_HARTS; h++)
-        MSIP(h) = 1u;
+        *(volatile uint32_t *)(0xF0000300u + 4u * h) = 1u;   // core h's software interrupt request
 
     fn(0);
 

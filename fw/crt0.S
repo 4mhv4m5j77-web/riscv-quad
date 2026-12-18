@@ -33,12 +33,16 @@ _start:
 # Cores 1 to 3 wait here. This loop uses no memory, and a reset clears the request in hardware, so
 # nothing an earlier program left behind can start a core. Core 0 writes __boot_entry first.
 _park:
-    csrr t0, mip
-    andi t0, t0, 1 << 3        # MSIP: the software interrupt request
-    beqz t0, _park
+1:
+    csrr t2, mip
+    andi t2, t2, 8             # MSIP: the software interrupt request
+    bnez t2, 2f
+    wfi                        # a no-op on this chip
+    j    1b
+2:
     lui  t1, 0xF0000
-    slli t0, a0, 2
-    add  t1, t1, t0
+    slli t2, a0, 2
+    add  t1, t1, t2
     sw   zero, 0x300(t1)       # take it back, so that core 0 can see that we have it
     la   t1, __boot_entry
     lw   t1, 0(t1)

@@ -9,7 +9,7 @@ After a few seconds there is a prompt. `help` lists the commands; `ps` shows whi
 
 ## What it needs
 
-Kconfiglib, which NuttX's build uses, and NuttX itself, which is not in this repository:
+Kconfiglib, which NuttX's build uses, and NuttX's source, which is not in this repository (for the board, also `screen`):
 
     sudo apt install python3-kconfiglib
     mkdir nuttx-src
@@ -24,7 +24,8 @@ Kconfiglib, which NuttX's build uses, and NuttX itself, which is not in this rep
   and so is its serial port when NuttX prints. What you type arrives no faster than on the board.
 - **`mnist` reads 16 digits,** on one core and then on four, and checks the results. The 16 were chosen because the network
   gets them right. In simulation four cores are 3.6 times as fast as one on the dense network, 2.9 times on the sparse one. On the
-  board it was 2.65 and 2.46 times: the four cores share one memory, and the board's is slower.
+  board it was 2.98 and 2.46 times (17 December 2026, one session): the four cores share one memory,
+  and the board's is slower.
 - **Files are in memory,** in `/tmp`. Switch off or reset, and they are gone, and so is NuttX: load it again.
 - **There is no network, and no date:** the clock starts at 1 January 2018 every time.
 - **Idle cores don't sleep.** They go round in a loop, because the chip has no way to wait.
@@ -60,7 +61,8 @@ The `stty` line matters. On this board, opening the serial port after it was clo
 `-hupcl` prevents that.
 
 These exact commands have not been run on a board. The board session in [docs/recordings](../docs/recordings/) loaded NuttX with
-the same sender code, with the port held open the same way, and typed `ps`, `mnist` and `sleep 1`.
+the same sender code and typed `ps`, `mnist` and `sleep 1`, but over one connection held open throughout; the commands above
+open the port three times.
 
 ## How it is made
 

@@ -14,7 +14,7 @@
 // A request is accepted only when no response is waiting. Every request gets one response, writes
 // too (their data means nothing). we = 1 exactly when wstrb is not zero.
 module soc_ctrl #(
-    parameter [31:0] VERSION   = 32'd4,
+    parameter [31:0] VERSION   = 32'h0000_0002,
     parameter [31:0] NUM_CORES = 32'd4,
     parameter        P_CALIB_EN = 0    // 1 = CALIB_STATUS exists
 ) (
@@ -46,10 +46,13 @@ module soc_ctrl #(
     integer i;
     always @(posedge clk) begin
         if (!rst_n) begin
-            for (i = 0; i < 4; i = i + 1) commit_cnt[i] <= 32'd0;
+            for (i = 0; i < 4; i = i + 1) begin
+                commit_cnt[i] <= 32'd0;
+            end
         end else begin
-            for (i = 0; i < 4; i = i + 1)
-                if (commit_pulse[i]) commit_cnt[i] <= commit_cnt[i] + 32'd1;
+            for (i = 0; i < 4; i = i + 1) begin
+                if (commit_pulse[i])      commit_cnt[i] <= commit_cnt[i] + 32'd1;
+            end
         end
     end
 

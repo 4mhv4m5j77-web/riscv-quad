@@ -106,18 +106,25 @@ BOOT_HZ = 2000000
 BOOT_DIV = 8
 build/serial-loader.hex: fw/loader.c fw/crt0.S fw/evict.c fw/uart.c $(FW_H) fw/link.ld \
     scripts/boot_hex.py tb/tests.mk build/cross | build
-	$(CROSS)gcc $(CFLAGS) -DCLK_HZ=$(BOOT_HZ) -T fw/link.ld fw/crt0.S fw/loader.c fw/uart.c fw/evict.c \
+	$(CROSS)gcc $(CFLAGS) -DCLK_HZ=$(BOOT_HZ) -DEVICT_BANKED=1 -T fw/link.ld \
+	    fw/crt0.S fw/loader.c fw/uart.c fw/evict.c \
 	    -Wl,--no-warn-rwx-segments -lgcc -o build/serial-loader.elf
 	$(CROSS)objcopy -O binary build/serial-loader.elf build/serial-loader.bin
 	$(PYTHON) scripts/boot_hex.py build/serial-loader.bin $@
 
 DDR_PATH = -GP_DDR_REAL=1 -GP_UI_CLK_EXT=1
-BOOT_FLAGS = $(DDR_PATH) -GP_UART_REAL=1 -GP_UART_RX2K=1 -GP_UART_CLK_DIV=$(BOOT_DIV) \
-    -GBOOT_INIT_FILE='"build/serial-loader.hex"' \
+BOOT_UART = $(DDR_PATH) -GP_UART_REAL=1 -GP_UART_RX2K=1 -GP_UART_CLK_DIV=$(BOOT_DIV)
+BOOT_FLAGS = $(BOOT_UART) -GBOOT_INIT_FILE='"build/serial-loader.hex"' \
     -CFLAGS "-DUART_DIV=$(BOOT_DIV) -DLOADER_HZ=$(BOOT_HZ) -DCORE_HALF=4 -DUI_HALF=3"
-build/obj_boot/run: $(RTL_QUAD) $(RTL_DDR) tb/boot/line.cpp tb/boot/clock.h build/serial-loader.hex \
-                    tb/tests.mk tb/boot/ddr.vlt $(WAIVERS) rtl/net/ring_msg.vh | build
-	$(call verilate,soc_mcore,obj_boot,run,$(BOOT_FLAGS) tb/boot/ddr.vlt $(RTL_QUAD) $(RTL_DDR) \
+# Measure UART service during POST with the board loader and its actual cycle budget.
+BOARD_FLAGS = $(BOOT_UART) -GBOOT_INIT_FILE='"build/loader.hex"' \
+    -CFLAGS "-DUART_DIV=$(BOOT_DIV) -DLOADER_HZ=65000000 -DCORE_HALF=5 -DUI_HALF=4"
+build/obj_boot/run: build/serial-loader.hex
+build/obj_post/run: build/loader.hex
+build/obj_post/run: BOOT_FLAGS = $(BOARD_FLAGS)
+build/obj_boot/run build/obj_post/run: $(RTL_QUAD) $(RTL_DDR) tb/boot/line.cpp tb/boot/clock.h \
+    tb/tests.mk tb/boot/ddr.vlt $(WAIVERS) rtl/net/ring_msg.vh | build
+	$(call verilate,soc_mcore,$(notdir $(@D)),run,$(BOOT_FLAGS) tb/boot/ddr.vlt $(RTL_QUAD) $(RTL_DDR) \
 	    $(abspath tb/boot/line.cpp))
 
 build/core-icarus: tb/arch/core_icarus.v $(RTL_CORE) | build
@@ -158,7 +165,7 @@ check-tests: | build tools
 
 $(eval $(call test_binary,mem_arbiter,mem_arbiter2,rtl/soc/mem_arbiter2.v,tb/tb_mem_arbiter2.cpp))
 $(eval $(call test_binary,board,soc_top_mcore,rtl/soc/soc_top_mcore.v $(RTL_QUAD),tb/boot/board.cpp,\
-    -GBOOT_INIT_FILE='"build/loader.hex"'))
+    -GCORE_CLK_MHZ=65 -GBOOT_INIT_FILE='"build/loader.hex"'))
 build/obj_board/run: build/loader.hex
 
 build/ddr-range.elf: RANGE_FLAGS = -DLAST_WORD=0x4ffffffc -DPASS_CODE=0
@@ -170,12 +177,12 @@ build/ddr-range.elf build/bridge-range.elf: tb/boot/ddr_range.S tb/asm/link.ld \
 $(eval $(call test_binary,msip,msip,rtl/periph/msip.v,tb/tb_interrupt_device.cpp,,-DMSIP))
 $(eval $(call test_binary,mtimer,mtimer,rtl/periph/mtimer.v,tb/tb_interrupt_device.cpp))
 $(foreach n,0 1,$(eval $(call test_binary,uart_irq_$(n),uart_adapter_tb_top,\
-    $(RTL_UART) tb/uart_adapter_tb_top.v,tb/tb_uart_interrupt.cpp,-GCLK_DIV=8 -GRX_2K=$(n))))
+    $(RTL_UART) tb/uart_adapter_tb_top.v,tb/tb_uart_interrupt.cpp,-GCLK_DIV=8 -GRX_2K=$(n) -GIRQ=1)))
 
 build/retained.elf: tb/boot/retained.c fw/crt0.S fw/bthread.c fw/bthread.h fw/link_sim.ld build/cross
 	$(LINK) -Ifw -T fw/link_sim.ld fw/crt0.S $< fw/bthread.c -lgcc
-build/retained.bin: build/retained.elf
-	$(CROSS)objcopy -j .text -j .data -j .rodata -j .boot_entry -O binary $< $@
+build/retained.bin: build/retained.elf tb/tests.mk
+	$(CROSS)objcopy -j .text -j .data -j .rodata -j .boot_flags -O binary $< $@
 
 $(SPARSE)/start_%.elf: tb/asm/start_delays.S tb/asm/link_soc.ld tb/asm/mcore4_common.inc | $(SPARSE) tools
 	$(CROSS)gcc $(ASM_FLAGS) -DDELAY_HART=$(word 1,$(subst _, ,$*)) \
@@ -203,9 +210,7 @@ build/obj_nuttx/train: $(NUTTX_DEPS) tb/nuttx/serial.cpp sim/public.vlt | build
 # Board clock ratio, full DDR address range and the production boot ROM. Send eight clocks per UART bit.
 build/obj_nuttx_boot/train: $(NUTTX_DEPS) $(RTL_DDR) tb/boot/line.cpp tb/boot/clock.h tb/boot/ddr.vlt \
     build/loader.hex | build
-	$(NUTTX_MODEL) $(DDR_PATH) -GP_STUB_LINES=16777216 \
-	    -GP_UART_REAL=1 -GP_UART_RX2K=1 -GP_UART_CLK_DIV=$(BOOT_DIV) -GBOOT_INIT_FILE='"build/loader.hex"' \
-	    -CFLAGS "-DUART_DIV=$(BOOT_DIV) -DLOADER_HZ=65000000 -DCORE_HALF=5 -DUI_HALF=4" \
+	$(NUTTX_MODEL) $(BOARD_FLAGS) -GP_STUB_LINES=16777216 \
 	    tb/boot/ddr.vlt $(RTL_QUAD) $(RTL_DDR) $(abspath tb/boot/line.cpp)
 	$(MAKE) -B -C $(@D) -f Vsoc_mcore.mk $(NUTTX_COUNTS) run
 	mv $(@D)/run $@

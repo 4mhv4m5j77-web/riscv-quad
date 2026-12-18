@@ -16,11 +16,12 @@
 // The core clock, for the timeouts: build with -DCLK_HZ=<the real clock>. A simulation can set
 // it much lower to make the timeouts short.
 #ifndef CLK_HZ
-#define CLK_HZ            65000000ull
+#define CLK_HZ            75000000ull
 #endif
 #define T_BYTE_CYC        (CLK_HZ / 10ull)          /* 100 ms: longest pause inside a frame */
 #define T_LAUNCH_CYC      (CLK_HZ)                  /* 1 s: silence before the program starts */
 #define T_IDLE_CYC        (2ull * CLK_HZ)           /* 2 s: longest wait for the next frame */
+#define T_SVC_CYC         (CLK_HZ / 100ull)         /* 10 ms: see main() */
 #define DRAIN_SILENCE_CYC (CLK_HZ / 10ull)          /* 100 ms: see DRAIN below */
 
 #define FRAME_START   0xA5u
@@ -50,13 +51,15 @@
 #define STAT_TXIDLE  (1u << 2)
 #define STAT_RXOVF   (1u << 3)   /* bytes were lost; only with the chip's 2 KiB receive FIFO */
 
+#define CALIB_STATUS (*(volatile unsigned int *)0xF0000184u)  /* bit 0: DDR3 is ready */
 // Core h's software interrupt request.
 #define MSIP(h)      (*(volatile unsigned int *)(0xF0000300u + 4u * (h)))
-#define CALIB_STATUS (*(volatile unsigned int *)0xF0000184u)  /* bit 0: DDR3 is ready */
 #define CALIB_TIMEOUT_CYC (2ull * CLK_HZ)
 
-// In boot RAM (link.ld).
+// In boot RAM (link.ld). __boot_loadcyc_lo/hi: the cycles from the accepted header to the
+// verified program, kept there for a later look.
 extern volatile unsigned int __boot_entry;
+extern volatile unsigned int __boot_loadcyc_lo, __boot_loadcyc_hi;
 
 // ---------------------------------------------------------------- CRC-32
 // The same CRC as zlib's. Callers start with 0xFFFFFFFF and invert the result.
@@ -117,8 +120,10 @@ static unsigned char last_type;
 static unsigned char last_seq;
 static unsigned int  cum;
 
+static unsigned long long t_hdr_accept;   /* when the header was accepted */
+
 // How far POST has got.
-static unsigned int post_crc, post_idx, post_evict_done;
+static unsigned int post_crc, post_idx, post_hdr_done, post_evict_done;
 static unsigned int post_evict_idx, post_span;
 
 // ------------------------------------------------------------- tiny helpers
@@ -198,6 +203,7 @@ static void hdr_restart(unsigned int len, unsigned int base,
     h_length = len; h_base = base; h_entry = entry; h_crc = crc;
     cum = 0;
     last_type = T_HDR; last_seq = 0;
+    t_hdr_accept = now();
     launch_dl = 0;
     st = ST_TRANSFER;
     arm_idle();
@@ -215,6 +221,7 @@ static void enter_post(void)
         for (i = 0; i < 4u; i++)
             post_crc = crc_step(post_crc, (unsigned char)(fields[f] >> (8u * i)));
     post_idx = 0;
+    post_hdr_done = 1;
     post_evict_done = 0;
     post_evict_idx = 0;
     post_span = evict_pick_span(h_base, h_length);
@@ -228,6 +235,15 @@ static void post_outcome(enum state outcome)
     if (st == ST_DRAIN) drain_sigma = outcome;
     else st = outcome;
     arm_idle();
+}
+
+// The program is good: note how long the load took.
+static void verify_pass(void)
+{
+    unsigned long long d = now() - t_hdr_accept;
+    __boot_loadcyc_lo = (unsigned int)d;
+    __boot_loadcyc_hi = (unsigned int)(d >> 32);
+    post_outcome(ST_VERIFIED);
 }
 
 // ---------------------------------------------------------- frame dispatch
@@ -461,7 +477,7 @@ static void post_chunk(void)
             return;
         post_evict_done = 1;
         if (ovf_check()) return;
-        post_outcome(ST_VERIFIED);
+        verify_pass();
     }
 }
 
@@ -505,9 +521,7 @@ static void timers(void)
          * take back the program's own first request instead. Core 0 also waits until its last byte
          * is sent. */
         __boot_entry = h_entry;
-        MSIP(1) = 1u;
-        MSIP(2) = 1u;
-        MSIP(3) = 1u;
+        MSIP(1) = 1u; MSIP(2) = 1u; MSIP(3) = 1u;
         while (MSIP(1) | MSIP(2) | MSIP(3))
             ;
         while (!(UART_STAT_R & STAT_TXIDLE))
@@ -534,6 +548,8 @@ static void timers(void)
 // -------------------------------------------------------------------- main
 int main(void)
 {
+    unsigned long long svc_dl;
+
     crc_init();
     uart_puts("riscv-quad uart-loader v2\n");
 
@@ -550,11 +566,19 @@ int main(void)
     cum = 0; last_type = 0; last_seq = 0;
     idle_dl = 0; launch_dl = 0;
 
+    svc_dl = now() + T_SVC_CYC;
     for (;;) {
         if (ovf_check()) { pump(); continue; }
         pump();
         timers();
-        if (st == ST_POST || (st == ST_DRAIN && drain_sigma == ST_POST))
+        /* POST goes on during DRAIN too. Between chunks, the UART is read again once T_SVC_CYC has passed;
+         * a chunk itself is not interrupted, so a gap can be longer than that. */
+        if (st == ST_POST || (st == ST_DRAIN && drain_sigma == ST_POST)) {
             post_chunk();
+            if (expired(now(), svc_dl)) {
+                pump();
+                svc_dl = now() + T_SVC_CYC;
+            }
+        }
     }
 }

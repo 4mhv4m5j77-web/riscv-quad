@@ -15,6 +15,7 @@
 
 #include <nuttx/config.h>
 
+#include <assert.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -406,6 +407,18 @@ void riscv_earlyserialinit(void)
 
 void riscv_serialinit(void)
 {
+  /* A chip built without the UART interrupt does not keep what is written
+   * to IE, and nothing typed would ever arrive: stop here instead.
+   */
+
+  putreg32(UART_INT_RX, MCORE_UART0_IE);
+  if (getreg32(MCORE_UART0_IE) != UART_INT_RX)
+    {
+      PANIC();
+    }
+
+  putreg32(0, MCORE_UART0_IE);
+
   irq_attach(RISCV_IRQ_MEXT, mcore_interrupt, &g_uart0port);
   up_enable_irq(RISCV_IRQ_MEXT);
 
